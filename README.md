@@ -50,4 +50,4 @@ repo is public.
 - Screenshot attendance bot: [discord-bot/README.md](discord-bot/README.md)
 - Seed Night Crows items and icons: `node --env-file=.env.local scripts/seed-nightcrows-items.js` (dry run; add `--apply` to write)
 - Test the OCR on a screenshot: `npm run read-names -- shot.png`
-- Rebuild the installer and its icon: `node scripts/make-icon.js`, then `installeruild.bat`
+- Rebuild the installer and its icon: `node scripts/make-icon.js`, then `installer\build.bat`
