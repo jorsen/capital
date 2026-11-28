@@ -45,6 +45,19 @@ password): update your `.env.local`, then run
 fine) and commit `.env.local.enc`. **Never commit `.env.local` itself:** the
 repo is public.
 
+## Updates (automatic)
+
+Every PC keeps itself up to date. A hidden updater checks GitHub every 2
+minutes. When new commits are pushed to the branch the PC tracks (normally
+`main`), it pulls them, reinstalls packages if they changed, and restarts
+the website and the bot. **To update every PC, push to `main`.** Each check
+is logged in `logs\update.log`.
+
+- A PC with local code changes (someone editing there) is **not** updated;
+  the log says so. Commit or discard the changes and it catches up.
+- `AUTO_UPDATE=off` in a PC's `.env.local` turns it off there.
+- It needs Git on the PC (install.bat warns if it's missing).
+
 ## Scheduled jobs (no Vercel needed)
 
 The bot runs the jobs Vercel Cron and GitHub Actions used to trigger, every
