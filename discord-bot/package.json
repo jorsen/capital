@@ -1,0 +1,17 @@
+{
+  "name": "capital-cave-ocr-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PC-hosted Discord bot: reads #cave-attendance screenshot posts with local OCR and replies with a Review to save in Capital Records.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

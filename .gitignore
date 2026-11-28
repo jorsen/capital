@@ -4,3 +4,4 @@ scratch-icons/
 .vercel
 .env
 .env.local
+logs/

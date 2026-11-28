@@ -1,0 +1,227 @@
+// Capital Records cave attendance bot -- runs on a PC, not on Vercel.
+//
+// Watches #cave-attendance over Discord's gateway (only a live connection
+// hears new messages). A post with screenshots + a boss name and no typed
+// name list is read right here with local OCR (../lib/attendanceOcr.js,
+// tesseract.js) and answered with a Review; Save / Cancel / ➕ on that
+// Review are answered by the website, so they work even when this PC is off.
+// Typed-list posts are left to the website's own sync, as before.
+//
+// Only screenshots posted while it's running are read: posts made before
+// it started (or while it was off) are left alone, unless
+// CAVE_OCR_CATCH_UP_DAYS is set to look back that many days on start.
+//
+// Run only ONE copy at a time: two would both answer every post.
+const path = require('path');
+const dotenv = require('dotenv');
+// This folder's .env first, then the app's own .env.local / .env (none
+// override a value already set).
+dotenv.config({ path: path.join(__dirname, '.env') });
+dotenv.config({ path: path.join(__dirname, '..', '.env.local') });
+dotenv.config({ path: path.join(__dirname, '..', '.env') });
+
+const { Client, GatewayIntentBits, Partials, ActivityType, ChannelType } = require('discord.js');
+
+const TOKEN = process.env.DISCORD_BOT_TOKEN;
+const GUILD_ID = process.env.DISCORD_GUILD_ID;
+const CATCH_UP_DAYS = Number(process.env.CAVE_OCR_CATCH_UP_DAYS || 0);
+// The #cave-attendance channel; DISCORD_CAVE_ATTENDANCE_CHANNEL_ID overrides it.
+const DEFAULT_CHANNEL_ID = '1494021948915585272';
+
+const missing = ['DISCORD_BOT_TOKEN', 'DATABASE_URL'].filter((k) => !process.env[k] && !(k === 'DATABASE_URL' && process.env.POSTGRES_URL));
+if (missing.length) {
+  console.error(`Missing ${missing.join(' and ')} -- put them in discord-bot/.env or the app's .env.local (see discord-bot/README.md).`);
+  process.exit(1);
+}
+
+const { reviewScreenshotPost, loadContext } = require('../lib/caveOcrScan');
+
+// MessageContent is privileged: turn on "Message Content Intent" under
+// Bot in the Discord Developer Portal, or the bot sees empty posts.
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  partials: [Partials.Message, Partials.Channel],
+});
+
+let channelIds = (process.env.DISCORD_CAVE_ATTENDANCE_CHANNEL_ID || DEFAULT_CHANNEL_ID).split(',').map((s) => s.trim()).filter(Boolean);
+
+// discord.js Message -> the REST shape lib/caveOcrScan.js works with.
+function toRest(m) {
+  return {
+    id: m.id,
+    channel_id: m.channelId,
+    content: m.content || '',
+    timestamp: new Date(m.createdTimestamp).toISOString(),
+    author: { id: m.author?.id, username: m.author?.username, global_name: m.author?.globalName, bot: m.author?.bot },
+    member: m.member ? { nick: m.member.nickname } : null,
+    attachments: [...m.attachments.values()].map((a) => ({ url: a.url, filename: a.name, content_type: a.contentType })),
+    reactions: [...m.reactions.cache.values()].map((r) => ({ me: r.me, emoji: { name: r.emoji.name } })),
+  };
+}
+
+// One post at a time: OCR is CPU-heavy, and the order matches the channel.
+let queue = Promise.resolve();
+const queued = new Set();
+function enqueue(message) {
+  if (queued.has(message.id)) return;
+  queued.add(message.id);
+  queue = queue
+    .then(async () => {
+      const ctx = await loadContext();
+      const result = await reviewScreenshotPost(toRest(message), { ctx, onStatus: setStatus });
+      if (!result.startsWith('skipped')) console.log(`[${new Date().toLocaleString()}] ${message.id}: ${result}`);
+    })
+    .catch((err) => console.error(`post ${message.id} failed:`, err))
+    .finally(() => queued.delete(message.id));
+}
+
+function setStatus(text) {
+  try {
+    client.user?.setActivity(text ? text.slice(0, 120) : 'cave attendance screenshots', { type: text ? ActivityType.Playing : ActivityType.Watching });
+    if (text) console.log(`  … ${text}`);
+  } catch { /* status only */ }
+}
+
+async function resolveChannels() {
+  if (channelIds.length) return;
+  if (!GUILD_ID) throw new Error('Set DISCORD_CAVE_ATTENDANCE_CHANNEL_ID (or DISCORD_GUILD_ID to find #cave-attendance by name).');
+  const guild = await client.guilds.fetch(GUILD_ID);
+  const channels = await guild.channels.fetch();
+  const found = channels.find((c) => c && c.type === ChannelType.GuildText && c.name.toLowerCase() === 'cave-attendance');
+  if (!found) throw new Error('No #cave-attendance channel found -- set DISCORD_CAVE_ATTENDANCE_CHANNEL_ID.');
+  channelIds = [found.id];
+}
+
+async function catchUp() {
+  if (!(CATCH_UP_DAYS > 0)) {
+    console.log('Reading only screenshots posted from now on (no catch-up).');
+    return;
+  }
+  const since = Date.now() - CATCH_UP_DAYS * 24 * 60 * 60 * 1000;
+  for (const id of channelIds) {
+    const channel = await client.channels.fetch(id);
+    const recent = [];
+    let before;
+    for (let page = 0; page < 5; page++) {
+      const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
+      if (!batch.size) break;
+      for (const m of batch.values()) if (m.createdTimestamp >= since) recent.push(m);
+      before = batch.last().id;
+      if (batch.last().createdTimestamp < since || batch.size < 100) break;
+    }
+    const todo = recent.filter((m) => !m.author.bot && m.attachments.size).sort((a, b) => a.createdTimestamp - b.createdTimestamp);
+    console.log(`Catch-up: ${todo.length} recent post(s) with attachments in #${channel.name} to check.`);
+    todo.forEach(enqueue);
+  }
+}
+
+client.once('clientReady', async () => {
+  try {
+    // The database setup (lib/db.js ensureSchema) is ~100 queries the first
+    // time a process touches the database -- run it now, not inside the
+    // first button press, which must be answered within 3 seconds.
+    const started = Date.now();
+    await require('../lib/db').ensureSchema();
+    console.log(`Database ready (${((Date.now() - started) / 1000).toFixed(1)}s).`);
+    await resolveChannels();
+    console.log(`Logged in as ${client.user.tag} -- watching channel(s) ${channelIds.join(', ')}`);
+    setStatus(null);
+    startJobs();
+    await catchUp();
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+});
+
+client.on('messageCreate', (message) => {
+  if (!channelIds.includes(message.channelId) || message.author?.bot) return;
+  if (!message.attachments.size) return;
+  enqueue(message);
+});
+
+// Buttons and commands (Review Save / Cancel / ➕, /growth, the boss-kill
+// Confirm button), answered here with the website's own handler
+// (lib/discord.js). Discord sends interactions over this gateway connection
+// only while the app has NO "Interactions Endpoint URL" in the Developer
+// Portal; with one set, they go to the website instead and this never runs.
+const { handleInteraction } = require('../lib/discord');
+client.on('raw', async (packet) => {
+  if (packet.t !== 'INTERACTION_CREATE') return;
+  const interaction = packet.d;
+  let response;
+  try {
+    response = await handleInteraction(interaction);
+  } catch (err) {
+    console.error('interaction failed:', err);
+    response = { type: 4, data: { content: 'Something went wrong handling that -- please try again.', flags: 64 } };
+  }
+  try {
+    const res = await fetch(`https://discord.com/api/v10/interactions/${interaction.id}/${interaction.token}/callback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(response),
+    });
+    if (!res.ok) console.error(`interaction reply refused (${res.status}): ${await res.text()}`);
+    else console.log(`[${new Date().toLocaleString()}] answered ${interaction.data?.custom_id || interaction.data?.name || `interaction type ${interaction.type}`}`);
+  } catch (err) {
+    console.error('interaction reply failed:', err);
+  }
+});
+
+// Scheduled jobs (what Vercel Cron / GitHub Actions used to trigger on the
+// hosted site), run here because this bot is the one process that runs on
+// exactly one PC -- the website runs on every PC, so jobs there would post
+// to Discord several times. They're the website's own endpoints, called on
+// this PC's local website (start-all / install.bat run both).
+//   poll-cave-attendance: typed attendance lists in #cave-attendance
+//   poll-boss-kills:      kills posted in Discord -> restart boss timers
+//   notify-spawns:        "boss spawning soon" pings -- off unless
+//                         NOTIFY_SPAWNS=on (they'd been off since Oct 2026)
+const SITE_URL = (process.env.LOCAL_SITE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+const JOBS = [
+  { path: '/api/discord/poll-cave-attendance', everyMs: 60 * 1000 },
+  { path: '/api/discord/poll-boss-kills', everyMs: 60 * 1000 },
+  ...(process.env.NOTIFY_SPAWNS === 'on' ? [{ path: '/api/discord/notify-spawns', everyMs: 60 * 1000 }] : []),
+];
+function startJobs() {
+  for (const job of JOBS) {
+    let running = false;
+    let lastError = '';
+    const run = async () => {
+      if (running) return; // previous run still going
+      running = true;
+      try {
+        const res = await fetch(`${SITE_URL}${job.path}`, {
+          method: 'POST',
+          headers: process.env.CRON_SECRET ? { Authorization: `Bearer ${process.env.CRON_SECRET}` } : {},
+          signal: AbortSignal.timeout(120 * 1000),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`HTTP ${res.status} ${body.error || ''}`.trim());
+        if (body.skipped) throw new Error(`skipped: ${body.reason}`);
+        const logged = (body.results || []).filter((r) => !r.skipped);
+        if (logged.length || body.matchedBosses?.length || body.notified?.length) {
+          console.log(`[${new Date().toLocaleString()}] ${job.path}: ${JSON.stringify(logged.length ? logged.map((r) => `${r.boss} ${r.date} (${(r.matchedNames || []).length} names)`) : body.matchedBosses || body.notified)}`);
+        }
+        if (lastError) console.log(`[${new Date().toLocaleString()}] ${job.path}: working again`);
+        lastError = '';
+      } catch (err) {
+        // Say it once, not every minute (e.g. the website isn't running).
+        const msg = err.cause?.code === 'ECONNREFUSED' ? `the website (${SITE_URL}) isn't running` : err.message;
+        if (msg !== lastError) console.error(`[${new Date().toLocaleString()}] ${job.path} failed: ${msg}`);
+        lastError = msg;
+      } finally {
+        running = false;
+      }
+    };
+    setTimeout(run, 15 * 1000); // let the website finish starting
+    setInterval(run, job.everyMs);
+  }
+  console.log(`Scheduled jobs every minute: ${JOBS.map((j) => j.path.split('/').pop()).join(', ')} (via ${SITE_URL}).`);
+}
+
+client.on('error', (err) => console.error('Discord client error:', err));
+process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
+
+client.login(TOKEN);
