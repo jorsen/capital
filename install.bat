@@ -59,11 +59,11 @@ del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Capital cave attend
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ws = New-Object -ComObject WScript.Shell;" ^
   "$vbs = Join-Path '%~dp0' 'scripts\start-hidden.vbs';" ^
-  "$icon = Join-Path $env:SystemRoot 'System32\shell32.dll';" ^
+  "$icon = Join-Path '%~dp0' 'assets\capital-records.ico';" ^
   "$s = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'Capital Records.lnk'));" ^
-  "$s.TargetPath = 'wscript.exe'; $s.Arguments = '\"' + $vbs + '\"'; $s.WorkingDirectory = '%~dp0'; $s.IconLocation = $icon + ',13'; $s.Save();" ^
+  "$s.TargetPath = 'wscript.exe'; $s.Arguments = '\"' + $vbs + '\"'; $s.WorkingDirectory = '%~dp0'; $s.IconLocation = $icon + ',0'; $s.Save();" ^
   "$d = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Capital Records.lnk'));" ^
-  "$d.TargetPath = 'wscript.exe'; $d.Arguments = '\"' + $vbs + '\" open'; $d.WorkingDirectory = '%~dp0'; $d.IconLocation = $icon + ',13'; $d.Description = 'Open Capital Records (starts it if needed)'; $d.Save()"
+  "$d.TargetPath = 'wscript.exe'; $d.Arguments = '\"' + $vbs + '\" open'; $d.WorkingDirectory = '%~dp0'; $d.IconLocation = $icon + ',0'; $d.Description = 'Open Capital Records (starts it if needed)'; $d.Save()"
 if errorlevel 1 (
   echo Could not create the shortcuts -- start it with start-all.bat instead.
 )

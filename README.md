@@ -8,7 +8,7 @@ Postgres database, plus a Discord bot that reads attendance screenshots.
 
 1. Install **Node.js 22+** (https://nodejs.org) and **Git**, then clone this
    repo.
-2. Double-click **`install.bat`**. It installs packages for the website and
+2. Double-click **`Install Capital Records.exe`** (or `install.bat`, which it runs). It installs packages for the website and
    the bot, then asks for:
    - **the passphrase** for the shared settings. Ask the admin; it's
      shared privately, never in this repo. It unlocks `.env.local.enc`, the
@@ -50,3 +50,4 @@ repo is public.
 - Screenshot attendance bot: [discord-bot/README.md](discord-bot/README.md)
 - Seed Night Crows items and icons: `node --env-file=.env.local scripts/seed-nightcrows-items.js` (dry run; add `--apply` to write)
 - Test the OCR on a screenshot: `npm run read-names -- shot.png`
+- Rebuild the installer and its icon: `node scripts/make-icon.js`, then `installeruild.bat`
