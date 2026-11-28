@@ -31,6 +31,11 @@ If re.Test(envText) Then
   End If
 End If
 
+' Keeps this PC up to date with GitHub (scripts\auto-update.js).
+If sh.Run(check & "updater", 0, True) <> 0 Then
+  sh.Run "cmd /c """ & root & "\scripts\run-updater.bat""", 0, False
+End If
+
 If WScript.Arguments.Count > 0 Then
   If LCase(WScript.Arguments(0)) = "open" Then
     WScript.Sleep 5000
