@@ -126,6 +126,7 @@ client.once('clientReady', async () => {
     await resolveChannels();
     console.log(`Logged in as ${client.user.tag} -- watching channel(s) ${channelIds.join(', ')}`);
     setStatus(null);
+    startJobs();
     await catchUp();
   } catch (err) {
     console.error(err.message);
@@ -167,6 +168,58 @@ client.on('raw', async (packet) => {
     console.error('interaction reply failed:', err);
   }
 });
+
+// Scheduled jobs (what Vercel Cron / GitHub Actions used to trigger on the
+// hosted site), run here because this bot is the one process that runs on
+// exactly one PC -- the website runs on every PC, so jobs there would post
+// to Discord several times. They're the website's own endpoints, called on
+// this PC's local website (start-all / install.bat run both).
+//   poll-cave-attendance: typed attendance lists in #cave-attendance
+//   poll-boss-kills:      kills posted in Discord -> restart boss timers
+//   notify-spawns:        "boss spawning soon" pings -- off unless
+//                         NOTIFY_SPAWNS=on (they'd been off since Oct 2026)
+const SITE_URL = (process.env.LOCAL_SITE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+const JOBS = [
+  { path: '/api/discord/poll-cave-attendance', everyMs: 60 * 1000 },
+  { path: '/api/discord/poll-boss-kills', everyMs: 60 * 1000 },
+  ...(process.env.NOTIFY_SPAWNS === 'on' ? [{ path: '/api/discord/notify-spawns', everyMs: 60 * 1000 }] : []),
+];
+function startJobs() {
+  for (const job of JOBS) {
+    let running = false;
+    let lastError = '';
+    const run = async () => {
+      if (running) return; // previous run still going
+      running = true;
+      try {
+        const res = await fetch(`${SITE_URL}${job.path}`, {
+          method: 'POST',
+          headers: process.env.CRON_SECRET ? { Authorization: `Bearer ${process.env.CRON_SECRET}` } : {},
+          signal: AbortSignal.timeout(120 * 1000),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`HTTP ${res.status} ${body.error || ''}`.trim());
+        if (body.skipped) throw new Error(`skipped: ${body.reason}`);
+        const logged = (body.results || []).filter((r) => !r.skipped);
+        if (logged.length || body.matchedBosses?.length || body.notified?.length) {
+          console.log(`[${new Date().toLocaleString()}] ${job.path}: ${JSON.stringify(logged.length ? logged.map((r) => `${r.boss} ${r.date} (${(r.matchedNames || []).length} names)`) : body.matchedBosses || body.notified)}`);
+        }
+        if (lastError) console.log(`[${new Date().toLocaleString()}] ${job.path}: working again`);
+        lastError = '';
+      } catch (err) {
+        // Say it once, not every minute (e.g. the website isn't running).
+        const msg = err.cause?.code === 'ECONNREFUSED' ? `the website (${SITE_URL}) isn't running` : err.message;
+        if (msg !== lastError) console.error(`[${new Date().toLocaleString()}] ${job.path} failed: ${msg}`);
+        lastError = msg;
+      } finally {
+        running = false;
+      }
+    };
+    setTimeout(run, 15 * 1000); // let the website finish starting
+    setInterval(run, job.everyMs);
+  }
+  console.log(`Scheduled jobs every minute: ${JOBS.map((j) => j.path.split('/').pop()).join(', ')} (via ${SITE_URL}).`);
+}
 
 client.on('error', (err) => console.error('Discord client error:', err));
 process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));

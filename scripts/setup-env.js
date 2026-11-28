@@ -110,6 +110,17 @@ async function testBot(token) {
 
   if (!values.SESSION_SECRET) updates.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
+  // The bot's PC also runs the scheduled jobs (discord-bot/index.js), which
+  // need the Discord server and channel ids -- not secret, so filled in here.
+  if (updates.DISCORD_BOT_TOKEN || values.DISCORD_BOT_TOKEN) {
+    const DISCORD_IDS = {
+      DISCORD_GUILD_ID: '1494021947388989572', // SOVEREIGN server
+      DISCORD_BOSS_CHANNEL_ID: '1494021948915585272', // #cave-attendance
+      DISCORD_CAVE_ATTENDANCE_CHANNEL_ID: '1494021948915585272',
+    };
+    for (const [k, v] of Object.entries(DISCORD_IDS)) if (!values[k]) updates[k] = v;
+  }
+
   if (rl) rl.close();
   if (Object.keys(updates).length) {
     writeEnv(lines, updates);

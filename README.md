@@ -45,6 +45,24 @@ password): update your `.env.local`, then run
 fine) and commit `.env.local.enc`. **Never commit `.env.local` itself:** the
 repo is public.
 
+## Scheduled jobs (no Vercel needed)
+
+The bot runs the jobs Vercel Cron and GitHub Actions used to trigger, every
+minute, on its own PC:
+
+- **poll-cave-attendance** logs typed attendance lists posted in
+  #cave-attendance.
+- **poll-boss-kills** restarts boss timers from kills posted in Discord.
+  Screenshot posts are skipped here; their kill time comes from the loot
+  list when the Review is saved.
+- **notify-spawns** ("boss spawning soon" pings) is **off** unless
+  `NOTIFY_SPAWNS=on` is in `.env.local` (they had been off since October
+  2026).
+
+The jobs call the local website, so the bot's PC runs both (install.bat
+does this). Lines appear in `logsot.log` only when something is logged or
+fails.
+
 ## More
 
 - Screenshot attendance bot: [discord-bot/README.md](discord-bot/README.md)
