@@ -54,30 +54,41 @@ async function publishToDiscord(url) {
   }
 }
 
-// The fixed address https://nc-capital.pages.dev (cloudflare/, set up
-// by scripts/setup-domain.js) forwards to whatever link is saved in its KV
-// store: save each new one there. Uses the Cloudflare login wrangler keeps
-// on this PC; skipped until setup-domain.js has been run here.
+// The fixed address https://nc-capital.pages.dev (cloudflare/) forwards to
+// whatever link it has saved: send it each new one. The bot token is the
+// proof (cloudflare/functions/[[path]].js checks it with Discord), so a host
+// needs no Cloudflare account or login -- just the bot token it has anyway.
 const FIXED_ADDRESS = 'https://nc-capital.pages.dev';
 function fixedAddressId() {
+  // The fixed address exists once cloudflare/ has been deployed (its KV id is filled in).
   try {
     return /id = "([0-9a-f]{32})"/.exec(fs.readFileSync(path.join(ROOT, 'cloudflare', 'wrangler.toml'), 'utf8'))?.[1] || null;
   } catch {
     return null; // no cloudflare/ folder
   }
 }
-function publishToFixedAddress(url) {
-  const id = fixedAddressId();
-  if (!id) return;
-  const child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `npx -y wrangler@4 kv key put url ${url} --namespace-id ${id} --remote`], {
-    cwd: path.join(ROOT, 'cloudflare'), windowsHide: true,
-  });
-  let out = '';
-  child.stdout.on('data', (d) => { out += d; });
-  child.stderr.on('data', (d) => { out += d; });
-  child.on('exit', (code) => {
-    log(code === 0 ? `${FIXED_ADDRESS} now points here.` : `Could not update ${FIXED_ADDRESS} (run node scripts/setup-domain.js on this PC): ${out.trim().split('\n').slice(-2).join(' ')}`);
-  });
+async function publishToFixedAddress(url) {
+  const token = process.env.DISCORD_BOT_TOKEN;
+  if (!fixedAddressId() || !token) return;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      const res = await fetch(`${FIXED_ADDRESS}/__capital/tunnel`, {
+        method: 'POST',
+        headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+        signal: AbortSignal.timeout(30000),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) return log(`${FIXED_ADDRESS} now points here.`);
+      if (res.status === 401 || res.status === 403 || res.status === 400) {
+        return log(`Could not update ${FIXED_ADDRESS}: ${body.error || res.status} (check the bot token in .env.local).`);
+      }
+      log(`Could not update ${FIXED_ADDRESS} yet (${body.error || res.status}) -- retrying.`);
+    } catch (err) {
+      log(`Could not reach ${FIXED_ADDRESS} yet (${err.message}) -- retrying.`);
+    }
+    await new Promise((r) => setTimeout(r, attempt * 10000));
+  }
 }
 
 (async () => {

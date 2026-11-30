@@ -37,7 +37,7 @@ try { Start-Transcript -Path $LogFile -Force | Out-Null } catch { }
 # ---------------------------------------------------------------- display --
 
 function Show-Banner {
-  Clear-Host
+  try { Clear-Host } catch { } # no console when run by the windowed installer
   $gold = 'DarkYellow'
   Write-Host ''
   Write-Host '   +--------------------------------------------------------+' -ForegroundColor $gold
@@ -317,14 +317,9 @@ Step 5 'Host features'
 if (-not $isHost) {
   Ok 'Not the host -- nothing to do here'
 } else {
-  Info "Linking the public address $PublicSite to this PC."
-  Info 'A browser window opens: log in to the Cloudflare account the admin uses,'
-  Info 'then press "Allow". Come back here afterwards.'
-  $linked = $false
-  if ($Unattended) { $linked = Invoke-Quiet 'node scripts\setup-domain.js' $AppDir }
-  else { Write-Host ''; $linked = Invoke-Live 'node scripts\setup-domain.js' $AppDir }
-  if ($linked) { Ok "$PublicSite will point to this PC" }
-  else { Warn "Could not link $PublicSite now. Run 'node scripts\setup-domain.js' later; the site still works locally." }
+  # No Cloudflare account or login needed: the tunnel proves itself to
+  # nc-capital.pages.dev with the bot token (scripts\tunnel.js).
+  Ok "$PublicSite will point to this PC once it starts (no sign-in needed)"
 
   if (Read-YesNo 'Keep this PC awake (no sleep while plugged in) so the site stays up?' $true 'SETUP_KEEP_AWAKE') {
     & powercfg /change standby-timeout-ac 0 2>$null

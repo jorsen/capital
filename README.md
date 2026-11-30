@@ -7,20 +7,23 @@ Postgres database, plus a Discord bot that reads attendance screenshots.
 ## Run it on a Windows PC (live database)
 
 1. Download **[Capital Records Setup.exe](https://github.com/jorsen/capital/raw/main/Capital%20Records%20Setup.exe)**
-   and double-click it. Nothing needs installing first: it installs Node.js
-   and Git if they're missing, downloads the app into
-   `C:\Users\<you>\Capital Records`, and installs its components. Windows
-   may show "Windows protected your PC". Click **More info** → **Run
-   anyway** (the file isn't code-signed).
-2. Answer its questions:
-   - **Passphrase**: ask the admin (it's shared privately, never in this
-     repo). It unlocks `.env.local.enc`, the live database address kept in
-     git encrypted (AES-256). Typing is hidden.
-   - **Is this PC the HOST?** Answer **Y on one PC only**: that PC runs the
-     Discord bot and the public site https://nc-capital.pages.dev. The host
-     is also asked for the **bot token** (checked with Discord on the spot)
-     and logs in to Cloudflare once in the browser, and can be kept from
-     sleeping. Answer **N** everywhere else.
+   and double-click it. A setup window opens (no terminal). Nothing needs
+   installing first: it installs Node.js and Git if they're missing,
+   downloads the app into `C:\Users\<you>\Capital Records`, and installs its
+   components. Windows may show "Windows protected your PC". Click **More
+   info** → **Run anyway** (the file isn't code-signed).
+2. Follow its three pages:
+   - **What will this PC do?** Pick **Host PC on one PC only**: it runs the
+     Discord bot and the public site https://nc-capital.pages.dev. Pick
+     **Member PC** everywhere else.
+   - **Settings:** the **passphrase** (ask the admin; it's shared privately,
+     never in this repo, and unlocks `.env.local.enc`, the live database
+     address kept in git encrypted with AES-256). The host also pastes the
+     **bot token**, which is checked with Discord on the spot, and can be
+     kept from sleeping. **No Cloudflare account or sign-in is needed.**
+   - **Installing:** each step gets a ✓. If something fails, it says why in
+     plain English, with **Back** and **Retry**, and **Show details** shows
+     the full log.
 
    The settings are saved in `.env.local`, which git ignores. Keep it
    private. Setup then starts everything **in the background, with no
@@ -69,17 +72,18 @@ How it works (all free):
   `cloudflared.exe` is downloaded into `tools\` the first time (not in git).
 - `nc-capital.pages.dev` is a Cloudflare Pages project
   (`cloudflare/functions/[[path]].js`) that forwards every visit to the
-  current link, which is saved in a Cloudflare KV store. The host saves each
-  new link there by itself, so the address never changes.
+  current link, which is saved in a Cloudflare KV store. The host sends each
+  new link to `POST /__capital/tunnel` with the **bot token** as proof (the
+  page checks with Discord that it's the Capital Records bot), so the
+  address never changes and **a host needs no Cloudflare account or
+  sign-in**: any PC set up as the host just works.
 - The address is also in the **#cave-attendance channel topic** and the
   bot's Discord status, and in `logs\public-address.txt` on the host.
 - `PUBLIC_TUNNEL=off` in the host's `.env.local` turns it off.
 
-**Setting it up on a (new) host PC:** run `node scripts/setup-domain.js`
-once. It opens the browser to log in to the Cloudflare account that owns
-`nc-capital`, then deploys and saves the current link. Without that
-login, the host still gets a working `trycloudflare.com` link, but the fixed
-address isn't updated.
+**Admin only:** `node scripts/setup-domain.js` redeploys `cloudflare/` (for
+example after changing the forwarding page). It needs the Cloudflare
+account that owns `nc-capital`. Hosts never run it.
 
 ## Version
 

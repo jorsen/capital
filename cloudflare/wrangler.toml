@@ -8,3 +8,8 @@ compatibility_date = "2026-11-01"
 [[kv_namespaces]]
 binding = "LINKS"
 id = "e72ab3a5f1e94e22a547236c77216a8f"
+
+# Which Discord app's bot token may save a new tunnel link
+# (POST /__capital/tunnel -- see functions/[[path]].js).
+[vars]
+BOT_APP_ID = "1529926532896784484"
