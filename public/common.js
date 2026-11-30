@@ -48,7 +48,13 @@ const sessionReady = loadSession();
     const res = await fetch('/api/version');
     if (!res.ok) return;
     const { version, commit, date } = await res.json();
-    el.textContent = `v${version}${commit ? ` · ${commit}` : ''}`;
+    el.textContent = `v${version}`;
+    if (commit) {
+      const c = document.createElement('span');
+      c.className = 'app-version-commit';
+      c.textContent = commit;
+      el.append(c);
+    }
     if (date) el.title = `Updated ${new Date(date).toLocaleString()}`;
   } catch {
     /* label only */
