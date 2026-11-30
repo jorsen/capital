@@ -115,7 +115,8 @@ function itemIconImg(iconUrl, name, size) {
   const style = `width:${px}px; height:${px}px;`;
   if (iconUrl) {
     // Lazy: long lists (item list, loot lists) only load the icons in view.
-    return `<img src="${escapeHtml(iconUrl)}" alt="" class="item-icon" loading="lazy" decoding="async" style="${style}">`;
+    // An icon that fails to load shows as the blank tile, not a broken image.
+    return `<img src="${escapeHtml(iconUrl)}" alt="" class="item-icon" loading="lazy" decoding="async" style="${style}" onerror="this.onerror=null;this.removeAttribute('src');this.classList.add('item-icon-placeholder');this.style.visibility='hidden'">`;
   }
   return `<span class="item-icon item-icon-placeholder" style="${style}" title="${escapeHtml(name || '')}"></span>`;
 }

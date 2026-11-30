@@ -8,8 +8,8 @@
 //   node --env-file=.env.local scripts/seed-game-items.js --apply   # writes
 //
 // New items are added hidden (out of the loot pickers' way -- the loot
-// reader and "add loot" search still know them), with their icon from
-// nightcrows.th.gl's image server. Items Capital already has (same name, or
+// reader and "add loot" search still know them), with their icon copied
+// into public/item-icons (nightcrows.th.gl refuses its images on other sites). Items Capital already has (same name, or
 // the guild's shorter name, lib/gameItemNames.js) aren't added again.
 // lib/itemGrades.json is used by the loot reader with each icon's frame
 // color; commit it after running.
@@ -111,7 +111,10 @@ async function gameItems() {
     VALUES (${crypto.randomUUID()}, NULL, 'seed script', 'system', 'create', 'item_category', NULL,
       ${`Seeded ${added} Night Crows items of Rare grade or better (hidden)`})
   `.catch(() => {});
-  console.log(`\nDone: ${added} items added (hidden).`);
+  console.log(`\nDone: ${added} items added (hidden). Copying their icons into the app...`);
+  // nightcrows.th.gl refuses its images on other sites: copy them into
+  // public/item-icons (scripts/localize-item-icons.js).
+  require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'localize-item-icons.js')], { stdio: 'inherit', env: process.env });
   process.exit(0);
 })().catch((err) => {
   console.error(err);
