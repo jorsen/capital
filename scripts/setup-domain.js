@@ -1,4 +1,4 @@
-// Sets up (or redeploys) the fixed public address https://nightcrows-nc.pages.dev
+// Sets up (or redeploys) the fixed public address https://nc-capital.pages.dev
 // on a free Cloudflare account -- run it on the host PC:
 //
 //   node scripts/setup-domain.js
@@ -6,7 +6,7 @@
 // 1. logs in to Cloudflare (opens the browser once; wrangler remembers it),
 // 2. creates the LINKS KV store for the current tunnel link (id saved in
 //    cloudflare/wrangler.toml),
-// 3. creates the Pages project "nightcrows-nc" and deploys cloudflare/,
+// 3. creates the Pages project "nc-capital" and deploys cloudflare/,
 // 4. saves the current tunnel link (logs/public-url.txt), so the address
 //    works right away. From then on scripts/tunnel.js updates it by itself.
 const fs = require('fs');
@@ -16,7 +16,7 @@ const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const CF_DIR = path.join(ROOT, 'cloudflare');
 const TOML = path.join(CF_DIR, 'wrangler.toml');
-const PROJECT = 'nightcrows-nc';
+const PROJECT = 'nc-capital';
 
 // wrangler through npx (no install needed); npx is a .cmd on Windows.
 function wrangler(args, { inherit = false, cwd = CF_DIR } = {}) {

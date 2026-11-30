@@ -1,4 +1,4 @@
-// https://nightcrows-nc.pages.dev -- the fixed public address of Capital
+// https://nc-capital.pages.dev -- the fixed public address of Capital
 // Records. Every request is passed through to the host PC's website, via the
 // Cloudflare quick tunnel it's running right now. The tunnel's address
 // changes whenever the host restarts; scripts/tunnel.js on the host saves the

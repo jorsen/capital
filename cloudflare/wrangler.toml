@@ -1,6 +1,6 @@
-# Cloudflare Pages project behind https://nightcrows-nc.pages.dev
+# Cloudflare Pages project behind https://nc-capital.pages.dev
 # (functions/[[path]].js). Set up / redeployed by scripts/setup-domain.js.
-name = "nightcrows-nc"
+name = "nc-capital"
 pages_build_output_dir = "public"
 compatibility_date = "2026-11-01"
 

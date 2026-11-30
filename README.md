@@ -45,9 +45,9 @@ password): update your `.env.local`, then run
 fine) and commit `.env.local.enc`. **Never commit `.env.local` itself:** the
 repo is public.
 
-## Public address: https://nightcrows-nc.pages.dev
+## Public address: https://nc-capital.pages.dev
 
-Anyone can open the site at **https://nightcrows-nc.pages.dev** from any
+Anyone can open the site at **https://nc-capital.pages.dev** from any
 phone or network while the host PC (the one with the bot token) is on. It's
 the same site as `http://localhost:3000`, with the same logins. While the
 host is off, the address shows a "Capital Records is offline" page that
@@ -58,7 +58,7 @@ How it works (all free):
 - The host runs a Cloudflare quick tunnel (`scripts/tunnel.js`). It gets a
   random `*.trycloudflare.com` link that changes on every restart.
   `cloudflared.exe` is downloaded into `tools\` the first time (not in git).
-- `nightcrows-nc.pages.dev` is a Cloudflare Pages project
+- `nc-capital.pages.dev` is a Cloudflare Pages project
   (`cloudflare/functions/[[path]].js`) that forwards every visit to the
   current link, which is saved in a Cloudflare KV store. The host saves each
   new link there by itself, so the address never changes.
@@ -68,7 +68,7 @@ How it works (all free):
 
 **Setting it up on a (new) host PC:** run `node scripts/setup-domain.js`
 once. It opens the browser to log in to the Cloudflare account that owns
-`nightcrows-nc`, then deploys and saves the current link. Without that
+`nc-capital`, then deploys and saves the current link. Without that
 login, the host still gets a working `trycloudflare.com` link, but the fixed
 address isn't updated.
 

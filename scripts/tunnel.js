@@ -54,11 +54,11 @@ async function publishToDiscord(url) {
   }
 }
 
-// The fixed address https://nightcrows-nc.pages.dev (cloudflare/, set up
+// The fixed address https://nc-capital.pages.dev (cloudflare/, set up
 // by scripts/setup-domain.js) forwards to whatever link is saved in its KV
 // store: save each new one there. Uses the Cloudflare login wrangler keeps
 // on this PC; skipped until setup-domain.js has been run here.
-const FIXED_ADDRESS = 'https://nightcrows-nc.pages.dev';
+const FIXED_ADDRESS = 'https://nc-capital.pages.dev';
 function fixedAddressId() {
   try {
     return /id = "([0-9a-f]{32})"/.exec(fs.readFileSync(path.join(ROOT, 'cloudflare', 'wrangler.toml'), 'utf8'))?.[1] || null;
