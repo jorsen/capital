@@ -249,4 +249,14 @@ function startJobs() {
 client.on('error', (err) => console.error('Discord client error:', err));
 process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
 
-client.login(TOKEN);
+// A refused token used to leave the bot running but never connected (the
+// error only reached the unhandled-rejection log). Say it plainly, then exit
+// after a while so the loop retries -- e.g. once the token is replaced in
+// .env.local (run Setup again) -- without hammering Discord.
+client.login(TOKEN).catch((err) => {
+  const refused = err?.code === 'TokenInvalid' || /token/i.test(err?.message || '');
+  console.error(refused
+    ? 'Discord refused the bot token in .env.local (it was reset or is wrong). This PC cannot run the bot until it has the current one: run Capital Records Setup again (Host PC) and paste the new token -- or choose Member PC if another PC is the host now.'
+    : `Could not connect to Discord: ${err?.message || err}`);
+  setTimeout(() => process.exit(1), (refused ? 10 : 1) * 60 * 1000);
+});
