@@ -114,7 +114,8 @@ function itemIconImg(iconUrl, name, size) {
   const px = size || 32;
   const style = `width:${px}px; height:${px}px;`;
   if (iconUrl) {
-    return `<img src="${escapeHtml(iconUrl)}" alt="" class="item-icon" style="${style}">`;
+    // Lazy: long lists (item list, loot lists) only load the icons in view.
+    return `<img src="${escapeHtml(iconUrl)}" alt="" class="item-icon" loading="lazy" decoding="async" style="${style}">`;
   }
   return `<span class="item-icon item-icon-placeholder" style="${style}" title="${escapeHtml(name || '')}"></span>`;
 }

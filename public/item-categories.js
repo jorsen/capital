@@ -1,8 +1,27 @@
-const itemCategoriesState = { list: [], search: '' };
+const itemCategoriesState = { list: [], search: '', byKey: new Map() };
 
 async function loadItemCategories() {
   itemCategoriesState.list = await api('/api/item-categories');
+  itemCategoriesState.byKey = new Map();
   refreshItemDatalist();
+}
+
+// The item-list entry for a loot record's item name, for its icon. Forgiving
+// about case, spaces and punctuation ("Pitch Black ..." = "Pitch-black ..."),
+// and a "(Bound)" copy uses its item's icon. Null when the item isn't listed.
+const itemKey = (name) => String(name || '').replace(/\s*\(bound\)\s*$/i, '').toLowerCase().replace(/[^a-z0-9À-￿]/g, '');
+function findItemCategory(name) {
+  // Rebuilt only when the list itself changes (loaded, item added/removed).
+  if (itemCategoriesState.keyedList !== itemCategoriesState.list) {
+    itemCategoriesState.keyedList = itemCategoriesState.list;
+    itemCategoriesState.byKey = new Map();
+    for (const c of itemCategoriesState.list) {
+      const k = itemKey(c.name);
+      // Prefer an entry that has an icon when two names fold together.
+      if (!itemCategoriesState.byKey.has(k) || (!itemCategoriesState.byKey.get(k).iconUrl && c.iconUrl)) itemCategoriesState.byKey.set(k, c);
+    }
+  }
+  return itemCategoriesState.byKey.get(itemKey(name)) || null;
 }
 
 function refreshItemDatalist() {
@@ -13,18 +32,52 @@ function refreshItemDatalist() {
 
 function openManageItemsModal() {
   itemCategoriesState.search = '';
+  itemCategoriesState.page = 0;
   document.getElementById('itemCategorySearchInput').value = '';
   renderItemCategoryList();
   document.getElementById('manageItemsModal').classList.remove('hidden');
+}
+
+// The item list has ~1,700 entries (every Night Crows item of Rare grade or
+// better): shown 50 at a time, so the modal opens fast and loads 50 icons,
+// not all of them. Search covers the whole list.
+const ITEM_PAGE_SIZE = 50;
+
+function renderItemCategoryPager(total, page, pages) {
+  let pager = document.getElementById('itemCategoryPager');
+  if (!pager) {
+    pager = document.createElement('div');
+    pager.id = 'itemCategoryPager';
+    pager.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; margin:-6px 0 12px; font-size:12px; color:var(--text-muted);';
+    document.getElementById('itemCategoryList').after(pager);
+  }
+  pager.classList.toggle('hidden', total <= ITEM_PAGE_SIZE);
+  const from = page * ITEM_PAGE_SIZE + 1, to = Math.min(total, (page + 1) * ITEM_PAGE_SIZE);
+  pager.innerHTML = `
+    <button type="button" class="btn small" data-item-page="-1" ${page <= 0 ? 'disabled' : ''}>‹ Previous</button>
+    <span>Showing ${from.toLocaleString()}–${to.toLocaleString()} of ${total.toLocaleString()} · page ${page + 1} of ${pages}</span>
+    <button type="button" class="btn small" data-item-page="1" ${page >= pages - 1 ? 'disabled' : ''}>Next ›</button>`;
+  pager.querySelectorAll('[data-item-page]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      itemCategoriesState.page = page + Number(btn.getAttribute('data-item-page'));
+      renderItemCategoryList();
+      document.getElementById('itemCategoryList').scrollTop = 0;
+    });
+  });
 }
 
 function renderItemCategoryList() {
   const list = document.getElementById('itemCategoryList');
   const query = itemCategoriesState.search.trim().toLowerCase();
   const filtered = query ? itemCategoriesState.list.filter((c) => c.name.toLowerCase().includes(query)) : itemCategoriesState.list;
-  const sorted = filtered.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const all = filtered.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const pages = Math.max(1, Math.ceil(all.length / ITEM_PAGE_SIZE));
+  const page = Math.min(Math.max(0, itemCategoriesState.page || 0), pages - 1);
+  itemCategoriesState.page = page;
+  const sorted = all.slice(page * ITEM_PAGE_SIZE, (page + 1) * ITEM_PAGE_SIZE);
 
-  document.getElementById('itemCategorySearchEmpty').classList.toggle('hidden', sorted.length !== 0 || itemCategoriesState.list.length === 0);
+  document.getElementById('itemCategorySearchEmpty').classList.toggle('hidden', all.length !== 0 || itemCategoriesState.list.length === 0);
+  renderItemCategoryPager(all.length, page, pages);
 
   list.innerHTML = sorted
     .map(
@@ -103,7 +156,7 @@ document.getElementById('addItemCategoryForm').addEventListener('submit', async 
       method: 'POST',
       body: JSON.stringify({ name: fd.get('name') }),
     });
-    itemCategoriesState.list.push(category);
+    itemCategoriesState.list = [...itemCategoriesState.list, category];
     refreshItemDatalist();
     e.target.reset();
     renderItemCategoryList();
@@ -115,6 +168,7 @@ document.getElementById('addItemCategoryForm').addEventListener('submit', async 
 
 document.getElementById('itemCategorySearchInput').addEventListener('input', (e) => {
   itemCategoriesState.search = e.target.value;
+  itemCategoriesState.page = 0; // a new search starts at its first page
   renderItemCategoryList();
 });
 

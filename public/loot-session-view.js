@@ -189,7 +189,7 @@ function resolveKnownItemName(typedValue) {
 }
 
 function itemLabel(itemName) {
-  const category = itemCategoriesState.list.find((c) => c.name.toLowerCase() === itemName.toLowerCase());
+  const category = findItemCategory(itemName);
   const icon = itemIconImg(category ? category.iconUrl : null, itemName, 48);
   return `<span style="display:inline-flex; align-items:center; gap:6px; min-width:0;"><span style="flex-shrink:0; display:inline-flex;">${icon}</span><span class="item-label-text">${escapeHtml(itemName)}</span></span>`;
 }

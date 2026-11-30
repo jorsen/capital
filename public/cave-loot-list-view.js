@@ -5,7 +5,7 @@ function caveLootListFormatMoney(amount) {
 }
 
 function caveLootListItemIcon(itemName) {
-  const category = itemCategoriesState.list.find((c) => c.name.toLowerCase() === (itemName || '').toLowerCase());
+  const category = findItemCategory(itemName);
   return `<span style="margin-right:6px;">${itemIconImg(category ? category.iconUrl : null, itemName, 18)}</span>`;
 }
 
