@@ -29,21 +29,7 @@ const DB_URL = 'https://nightcrows.th.gl/db';
 const ICON_URL = (id) => `https://cdn.th.gl/night-crows/icons/db/${id}.webp`;
 
 // Game name -> the name Capital already uses for that same item.
-const SAME_ITEM = {
-  'Brilliant Weapon Enhancement Scroll': 'Brilliant Weapon Enhancement',
-  'Brilliant Armor Enhancement Scroll': 'Brilliant Armor Enhancement',
-  'Brilliant Accessory Enhancement Scroll': 'Brilliant Accessory Enhancement',
-  'Pitch-black Weapon Enhancement Scroll': 'Pitch-black Weapon Enhancement',
-  'Pitch-black Armor Enhancement Scroll': 'Pitch-black Armor Enhancement',
-  'Pitch-black Accessory Enhancement Scroll': 'Pitch-black Accessory Enhancement',
-  'Brilliant Weapon Refinement Stone': 'Brilliant Weapon Refinement',
-  'Brilliant Armor Refinement Stone': 'Brilliant Armor Refinement',
-  'Brilliant Accessory Refinement Stone': 'Brilliant Accessory Refinement',
-  'Magical Rune Slate': 'Rune Slate',
-  "House of Merowinger's Gaiters": "Merowinger's Gaiters",
-  "House of Grimaldi's Wand": "Grimaldi's Wand",
-  "Betelgeuse's Veneration": "Betelguese's Veneration",
-};
+const { SAME_ITEM } = require('../lib/gameItemNames');
 
 const key = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const slug = (s) => String(s).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
