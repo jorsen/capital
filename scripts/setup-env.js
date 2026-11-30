@@ -24,19 +24,21 @@ function readEnv() {
 
 function writeEnv(lines, updates) {
   const done = new Set();
-  const out = lines.map((line) => {
+  // A null value removes that setting (e.g. the bot token on a PC that
+  // stops being the host).
+  const out = lines.flatMap((line) => {
     const m = /^\s*([A-Z0-9_]+)\s*=/.exec(line);
     if (m && m[1] in updates) {
       done.add(m[1]);
-      return `${m[1]}=${updates[m[1]]}`;
+      return updates[m[1]] === null ? [] : [`${m[1]}=${updates[m[1]]}`];
     }
-    return line;
+    return [line];
   });
   if (!lines.length) {
     out.push('# Local settings for Capital Records (website + Discord bot). Never commit or share this file.');
     out.push('# DATABASE_URL is the LIVE database: changes made locally change the real data.');
   }
-  for (const [k, v] of Object.entries(updates)) if (!done.has(k)) out.push(`${k}=${v}`);
+  for (const [k, v] of Object.entries(updates)) if (!done.has(k) && v !== null) out.push(`${k}=${v}`);
   fs.writeFileSync(ENV_FILE, `${out.join('\n').replace(/\n+$/, '')}\n`);
 }
 
@@ -97,7 +99,13 @@ async function testBot(token) {
     console.log('DATABASE_URL: already set.');
   }
 
-  if (updates.DISCORD_BOT_TOKEN) {
+  // The installer (scripts/setup.ps1) passes its answer in SETUP_BOT_TOKEN:
+  // a token makes this PC the host, "none" makes it a plain website PC.
+  const given = process.env.SETUP_BOT_TOKEN;
+  if (given !== undefined) {
+    if (given && given !== 'none') updates.DISCORD_BOT_TOKEN = given;
+    else if (values.DISCORD_BOT_TOKEN) updates.DISCORD_BOT_TOKEN = null; // stop being the host
+  } else if (updates.DISCORD_BOT_TOKEN) {
     // from the shared settings
   } else if (RESET || !values.DISCORD_BOT_TOKEN) {
     console.log('\nDiscord bot token -- ONLY on the one PC that runs the screenshot bot.');
@@ -112,7 +120,7 @@ async function testBot(token) {
 
   // The bot's PC also runs the scheduled jobs (discord-bot/index.js), which
   // need the Discord server and channel ids -- not secret, so filled in here.
-  if (updates.DISCORD_BOT_TOKEN || values.DISCORD_BOT_TOKEN) {
+  if (updates.DISCORD_BOT_TOKEN || (values.DISCORD_BOT_TOKEN && updates.DISCORD_BOT_TOKEN !== null)) {
     const DISCORD_IDS = {
       DISCORD_GUILD_ID: '1494021947388989572', // SOVEREIGN server
       DISCORD_BOSS_CHANNEL_ID: '1494021948915585272', // #cave-attendance

@@ -1,28 +1,55 @@
-// "Install Capital Records.exe": a double-clickable installer with the
-// Capital Records icon. It only runs install.bat from its own folder (a .bat
-// file can't carry an icon). Rebuild with installer\build.bat.
+// "Capital Records Setup.exe": the one file to download and double-click.
+// It runs scripts\setup.ps1, which installs everything a PC needs (Node.js,
+// Git, the app, its settings) -- see that file. A .bat or .ps1 can't carry
+// an icon or be double-clicked as easily, hence this tiny launcher.
+//
+// Which setup.ps1 it runs:
+//   1. the one next to it, when it sits in a Capital Records folder;
+//   2. otherwise the newest one from GitHub (so an old download still
+//      installs the latest version);
+//   3. otherwise (offline) the copy built into this .exe.
+// Rebuild with installer\build.bat.
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Reflection;
 
 class Launcher
 {
+    const string LatestScript = "https://raw.githubusercontent.com/jorsen/capital/main/scripts/setup.ps1";
+
     static int Main()
     {
-        string dir = AppDomain.CurrentDomain.BaseDirectory;
-        string bat = Path.Combine(dir, "install.bat");
-        if (!File.Exists(bat))
+        Console.Title = "Capital Records Setup";
+        string dir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+        string script = Path.Combine(dir, "scripts", "setup.ps1");
+
+        if (!File.Exists(script))
         {
-            Console.WriteLine("install.bat was not found next to this program.");
-            Console.WriteLine("Keep \"Install Capital Records.exe\" in the Capital Records folder.");
-            Console.WriteLine("Press any key to close.");
-            Console.ReadKey();
-            return 1;
+            script = Path.Combine(Path.GetTempPath(), "capital-records-setup.ps1");
+            try
+            {
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+                using (var web = new WebClient())
+                {
+                    web.Headers.Add("User-Agent", "CapitalRecordsSetup");
+                    web.DownloadFile(LatestScript + "?t=" + DateTime.UtcNow.Ticks, script);
+                }
+            }
+            catch
+            {
+                using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("setup.ps1"))
+                using (var file = File.Create(script))
+                {
+                    res.CopyTo(file);
+                }
+            }
         }
-        Console.Title = "Capital Records installer";
-        var psi = new ProcessStartInfo("cmd.exe", "/c \"\"" + bat + "\"\"")
+
+        var psi = new ProcessStartInfo("powershell.exe",
+            "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -LauncherDir \"" + dir + "\"")
         {
-            WorkingDirectory = dir,
             UseShellExecute = false,
         };
         using (var p = Process.Start(psi))

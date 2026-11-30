@@ -6,22 +6,31 @@ Postgres database, plus a Discord bot that reads attendance screenshots.
 
 ## Run it on a Windows PC (live database)
 
-1. Install **Node.js 22+** (https://nodejs.org) and **Git**, then clone this
-   repo.
-2. Double-click **`Install Capital Records.exe`** (or `install.bat`, which it runs). It installs packages for the website and
-   the bot, then asks for:
-   - **the passphrase** for the shared settings. Ask the admin; it's
-     shared privately, never in this repo. It unlocks `.env.local.enc`, the
-     live database URL kept in git encrypted (AES-256). Without the
-     passphrase, you paste the `DATABASE_URL` instead.
-   - `DISCORD_BOT_TOKEN`: **only on the one PC that runs the bot.** Press
-     Enter everywhere else.
+1. Download **[Capital Records Setup.exe](https://github.com/jorsen/capital/raw/main/Capital%20Records%20Setup.exe)**
+   and double-click it. Nothing needs installing first: it installs Node.js
+   and Git if they're missing, downloads the app into
+   `C:\Users\<you>\Capital Records`, and installs its components. Windows
+   may show "Windows protected your PC". Click **More info** → **Run
+   anyway** (the file isn't code-signed).
+2. Answer its questions:
+   - **Passphrase**: ask the admin (it's shared privately, never in this
+     repo). It unlocks `.env.local.enc`, the live database address kept in
+     git encrypted (AES-256). Typing is hidden.
+   - **Is this PC the HOST?** Answer **Y on one PC only**: that PC runs the
+     Discord bot and the public site https://nc-capital.pages.dev. The host
+     is also asked for the **bot token** (checked with Discord on the spot)
+     and logs in to Cloudflare once in the browser, and can be kept from
+     sleeping. Answer **N** everywhere else.
 
-   They're saved in `.env.local`, which git ignores. Keep it private. It
-   tests both connections, then starts the website and the bot **in the
-   background, with no windows**, and opens http://localhost:3000. From then
-   on they start by themselves whenever you sign in to Windows, and restart
-   by themselves if they crash.
+   The settings are saved in `.env.local`, which git ignores. Keep it
+   private. Setup then starts everything **in the background, with no
+   windows**, creates the desktop shortcut and opens http://localhost:3000.
+   From then on it starts by itself whenever you sign in to Windows,
+   restarts itself if it crashes, and updates itself from GitHub.
+
+Run Setup again any time to repair, or to switch a PC to or from being the
+host. It keeps the existing settings. A full log of each run is saved in
+`%TEMP%\capital-records-setup.log`.
 
 That's all. Afterwards:
 
