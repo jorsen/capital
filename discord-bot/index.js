@@ -75,12 +75,36 @@ function enqueue(message) {
     .finally(() => queued.delete(message.id));
 }
 
-function setStatus(text) {
+// The website's public link (scripts/tunnel.js writes it here on the host
+// PC); shown as the bot's Discord status whenever it isn't reading.
+const PUBLIC_URL_FILE = require('path').join(__dirname, '..', 'logs', 'public-url.txt');
+function publicUrl() {
   try {
-    client.user?.setActivity(text ? text.slice(0, 120) : 'cave attendance screenshots', { type: text ? ActivityType.Playing : ActivityType.Watching });
+    return require('fs').readFileSync(PUBLIC_URL_FILE, 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
+let reading = false;
+function setStatus(text) {
+  reading = Boolean(text);
+  try {
+    const link = publicUrl();
+    if (text) client.user?.setActivity(text.slice(0, 120), { type: ActivityType.Playing });
+    else if (link) client.user?.setActivity(`🌐 ${link.replace(/^https:\/\//, '')}`, { type: ActivityType.Custom, state: `🌐 Website: ${link}` });
+    else client.user?.setActivity('cave attendance screenshots', { type: ActivityType.Watching });
     if (text) console.log(`  … ${text}`);
   } catch { /* status only */ }
 }
+// A new link (the tunnel restarted) shows up within a minute.
+let shownUrl = '';
+setInterval(() => {
+  const link = publicUrl();
+  if (link !== shownUrl && !reading) {
+    shownUrl = link;
+    setStatus(null);
+  }
+}, 30 * 1000);
 
 async function resolveChannels() {
   if (channelIds.length) return;

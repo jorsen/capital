@@ -2053,3 +2053,24 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 .cave-loot-highlight-heading { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #e0b64d; margin-bottom: 6px; }
 .cave-loot-highlight-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 3px 0; font-size: 14px; }
 .cave-loot-highlight-item { font-weight: 600; }
+
+/* ---------- Version label (bottom-right of every page) ---------- */
+.app-version {
+  position: fixed;
+  right: 10px;
+  bottom: 8px;
+  z-index: 5;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  opacity: 0.85;
+  pointer-events: auto;
+  user-select: text;
+}
+.app-version:empty { display: none; }
+@media print { .app-version { display: none; } }

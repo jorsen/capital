@@ -1,0 +1,90 @@
+// Gives the local website a public HTTPS address with a free Cloudflare
+// quick tunnel (no account): https://<random-words>.trycloudflare.com. Only
+// the host PC runs it (the one with the bot token), started hidden by
+// scripts/start-hidden.vbs (scripts\run-tunnel.bat), logging to
+// logs\tunnel.log.
+//
+// The address changes whenever the tunnel restarts, so each new one is
+// published where people look for it:
+//   - logs\public-url.txt (the bot shows it as its Discord status)
+//   - the #cave-attendance channel topic ("🌐 Website: <link>" line)
+//
+// PUBLIC_TUNNEL=off in .env.local turns it off on a PC.
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const EXE = path.join(ROOT, 'tools', 'cloudflared.exe');
+const URL_FILE = path.join(ROOT, 'logs', 'public-url.txt');
+const DOWNLOAD = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
+const LOCAL = `http://localhost:${process.env.PORT || 3000}`;
+const TOPIC_CHANNEL = process.env.DISCORD_PUBLIC_URL_CHANNEL_ID || process.env.DISCORD_CAVE_ATTENDANCE_CHANNEL_ID || '1494021948915585272';
+const TOPIC_LINE = /^🌐 Website: .*$/m;
+const log = (msg) => console.log(`[${new Date().toLocaleString()}] ${msg}`);
+
+async function ensureCloudflared() {
+  if (fs.existsSync(EXE)) return;
+  log('Downloading cloudflared (Cloudflare\'s tunnel program, ~55 MB)...');
+  fs.mkdirSync(path.dirname(EXE), { recursive: true });
+  const res = await fetch(DOWNLOAD);
+  if (!res.ok) throw new Error(`download failed (${res.status})`);
+  fs.writeFileSync(`${EXE}.part`, Buffer.from(await res.arrayBuffer()));
+  fs.renameSync(`${EXE}.part`, EXE);
+}
+
+// Puts the link in the channel topic, replacing an older link line and
+// keeping the rest of the topic. Best-effort: the link still works without it.
+async function publishToDiscord(url) {
+  const token = process.env.DISCORD_BOT_TOKEN;
+  if (!token) return;
+  const api = `https://discord.com/api/v10/channels/${TOPIC_CHANNEL}`;
+  const headers = { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' };
+  try {
+    const channel = await (await fetch(api, { headers })).json();
+    const old = channel.topic || '';
+    const line = `🌐 Website: ${url}`;
+    const topic = TOPIC_LINE.test(old) ? old.replace(TOPIC_LINE, line) : (old ? `${old}\n${line}` : line);
+    if (topic === old) return;
+    const res = await fetch(api, { method: 'PATCH', headers, body: JSON.stringify({ topic: topic.slice(0, 1024) }) });
+    log(res.ok ? `Link posted in the #${channel.name} topic.` : `Could not update the channel topic (${res.status}): ${await res.text()}`);
+  } catch (err) {
+    log(`Could not update the channel topic: ${err.message}`);
+  }
+}
+
+(async () => {
+  if (process.env.PUBLIC_TUNNEL === 'off') {
+    log('Public link is off (PUBLIC_TUNNEL=off).');
+    return setInterval(() => {}, 1 << 30); // stay idle; the loop would just restart it
+  }
+  await ensureCloudflared();
+  fs.mkdirSync(path.dirname(URL_FILE), { recursive: true });
+  log(`Starting the tunnel to ${LOCAL}...`);
+  const child = spawn(EXE, ['tunnel', '--no-autoupdate', '--url', LOCAL], { cwd: ROOT, windowsHide: true });
+  let found = false;
+  const onOutput = (chunk) => {
+    const text = chunk.toString();
+    process.stdout.write(text.replace(/^/gm, '  '));
+    const m = !found && /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(text);
+    if (m) {
+      found = true;
+      fs.writeFileSync(URL_FILE, `${m[0]}\n`);
+      log(`PUBLIC LINK: ${m[0]}`);
+      publishToDiscord(m[0]);
+    }
+  };
+  child.stdout.on('data', onOutput);
+  child.stderr.on('data', onOutput);
+  child.on('exit', (code) => {
+    log(`The tunnel stopped (code ${code}).`);
+    try { fs.unlinkSync(URL_FILE); } catch { /* already gone */ }
+    process.exit(1); // run-tunnel.bat starts it again
+  });
+  const stop = () => { child.kill(); process.exit(0); };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+})().catch((err) => {
+  log(`Tunnel failed: ${err.message}`);
+  process.exit(1);
+});

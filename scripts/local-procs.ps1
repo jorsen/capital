@@ -31,6 +31,9 @@ function Find-Bot {
 function Find-Updater {
   @($cmds | Where-Object { $_.CommandLine -like "*$root\scripts\run-updater.bat*" })
 }
+function Find-Tunnel {
+  @($cmds | Where-Object { $_.CommandLine -like "*$root\scripts\run-tunnel.bat*" })
+}
 # The node process a loop runs (a direct child of its cmd).
 function Child-Nodes($loops) {
   $ids = @($loops | ForEach-Object { $_.ProcessId })
@@ -40,6 +43,7 @@ function Child-Nodes($loops) {
 if ($Check -eq 'website') { if (Find-Website) { exit 0 } else { exit 1 } }
 if ($Check -eq 'bot') { if (Find-Bot) { exit 0 } else { exit 1 } }
 if ($Check -eq 'updater') { if (Find-Updater) { exit 0 } else { exit 1 } }
+if ($Check -eq 'tunnel') { if (Find-Tunnel) { exit 0 } else { exit 1 } }
 
 if ($Restart) {
   # Only the node processes: their loops (run-website.bat, start-bot.bat)
@@ -53,7 +57,7 @@ if ($Restart) {
 }
 
 if ($Stop) {
-  foreach ($pair in @(@('Website', (Find-Website)), @('Bot', (Find-Bot)), @('Updater', (Find-Updater)))) {
+  foreach ($pair in @(@('Website', (Find-Website)), @('Bot', (Find-Bot)), @('Updater', (Find-Updater)), @('Public link', (Find-Tunnel)))) {
     $name = $pair[0]; $procs = @($pair[1] | Where-Object { $_ })
     if (-not $procs.Count) { Write-Output "$name was not running."; continue }
     foreach ($p in $procs) { & taskkill /pid $p.ProcessId /t /f *> $null }

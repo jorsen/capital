@@ -38,6 +38,23 @@ async function loadSession() {
 
 const sessionReady = loadSession();
 
+// Version label, bottom-right of every page ("v1.1.0 · 042c53a"): which
+// code this server runs, so it's easy to see whether a PC has the latest
+// update. Hover for the commit date.
+(async function showAppVersion() {
+  const el = document.getElementById('appVersion');
+  if (!el) return;
+  try {
+    const res = await fetch('/api/version');
+    if (!res.ok) return;
+    const { version, commit, date } = await res.json();
+    el.textContent = `v${version}${commit ? ` · ${commit}` : ''}`;
+    if (date) el.title = `Updated ${new Date(date).toLocaleString()}`;
+  } catch {
+    /* label only */
+  }
+})();
+
 async function api(path, opts) {
   const res = await fetch(path, {
     headers: { 'Content-Type': 'application/json' },

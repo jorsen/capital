@@ -29,6 +29,11 @@ If re.Test(envText) Then
   If sh.Run(check & "bot", 0, True) <> 0 Then
     sh.Run "cmd /c """ & root & "\scripts\run-bot.bat""", 0, False
   End If
+  ' The host PC (the one with the bot) also gives the website its public
+  ' link (scripts\tunnel.js).
+  If sh.Run(check & "tunnel", 0, True) <> 0 Then
+    sh.Run "cmd /c """ & root & "\scripts\run-tunnel.bat""", 0, False
+  End If
 End If
 
 ' Keeps this PC up to date with GitHub (scripts\auto-update.js).

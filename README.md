@@ -45,6 +45,28 @@ password): update your `.env.local`, then run
 fine) and commit `.env.local.enc`. **Never commit `.env.local` itself:** the
 repo is public.
 
+## Public link (reach the site from anywhere)
+
+The host PC (the one with the bot token) gives the website a public HTTPS
+address with a free Cloudflare quick tunnel, so anyone can open it from
+their phone or another network while that PC is on. No account or router
+setup is needed.
+
+- The address looks like `https://some-random-words.trycloudflare.com` and
+  **changes whenever the host restarts**. The current one is always:
+  - in the **#cave-attendance channel topic** ("🌐 Website: …"),
+  - in the bot's Discord status,
+  - in `logs\public-url.txt` on the host.
+- It's the same site as `http://localhost:3000`, with the same logins.
+- `PUBLIC_TUNNEL=off` in the host's `.env.local` turns it off.
+- `cloudflared.exe` is downloaded into `tools\` the first time (not in git).
+
+## Version
+
+The bottom-right corner of every page shows the version and the code commit
+the server runs (e.g. `v1.1.0 · 042c53a`; hover for the date). After an
+update it shows the new commit, so it's easy to check that a PC is current.
+
 ## Updates (automatic)
 
 Every PC keeps itself up to date. A hidden updater checks GitHub every 2

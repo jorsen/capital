@@ -5,3 +5,4 @@ scratch-icons/
 .env
 .env.local
 logs/
+tools/
