@@ -39,6 +39,11 @@ async function loadSession() {
 const sessionReady = loadSession();
 // (The version badge, bottom-right, is public/version.js -- on every page.)
 
+// What the open page loaded: its GET paths and the responses, so the
+// auto-refresh (router.js) can check in the background whether anything
+// changed, and leave the page alone -- no redraw, no flicker -- when not.
+const viewData = { paths: new Set(), lastBody: new Map() };
+
 async function api(path, opts) {
   const res = await fetch(path, {
     headers: { 'Content-Type': 'application/json' },
@@ -49,7 +54,28 @@ async function api(path, opts) {
     throw new Error(body.error || `Request failed (${res.status})`);
   }
   if (res.status === 204) return null;
-  return res.json();
+  const text = await res.text();
+  if (!opts || !opts.method || opts.method === 'GET') {
+    viewData.paths.add(path);
+    viewData.lastBody.set(path, text);
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+// True when any data the open page loaded has changed since it was shown.
+async function viewDataChanged() {
+  const paths = [...viewData.paths];
+  if (!paths.length) return true; // nothing known: refresh to be safe
+  for (const path of paths) {
+    try {
+      const res = await fetch(path, { headers: { 'Content-Type': 'application/json' } });
+      if (!res.ok) continue;
+      if ((await res.text()) !== viewData.lastBody.get(path)) return true;
+    } catch {
+      /* offline for a moment: treat as unchanged */
+    }
+  }
+  return false;
 }
 
 function toast(message) {

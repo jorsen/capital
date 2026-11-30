@@ -31,6 +31,8 @@ function showView(name) {
 }
 
 function parseRoute() {
+  // A new page (or a redraw): start tracking what it loads afresh.
+  viewData.paths = new Set();
   const hash = window.location.hash.replace(/^#\/?/, '');
   const [view, param] = hash.split('/');
   let activeView = VALID_VIEWS.includes(view) ? view : 'members';
@@ -92,10 +94,25 @@ function canAutoRefresh() {
   if (document.querySelector('.modal-overlay:not(.hidden), dialog[open]')) return false;
   return true;
 }
-function autoRefresh() {
-  if (!canAutoRefresh()) return;
+// Checks the page's data in the background and redraws only when something
+// actually changed (the page used to redraw -- flicker, scroll jump -- every
+// 30 seconds even when nothing had). The scroll position is kept.
+let autoRefreshing = false;
+async function autoRefresh() {
+  if (!canAutoRefresh() || autoRefreshing) return;
+  autoRefreshing = true;
   lastRefreshAt = Date.now();
-  parseRoute();
+  try {
+    const route = window.location.hash;
+    if (!(await viewDataChanged())) return;
+    if (window.location.hash !== route || !canAutoRefresh()) return; // moved on meanwhile
+    const x = window.scrollX, y = window.scrollY;
+    parseRoute();
+    // The page redraws once its data arrives: put the scroll back then too.
+    [0, 300, 900].forEach((ms) => setTimeout(() => window.scrollTo(x, y), ms));
+  } finally {
+    autoRefreshing = false;
+  }
 }
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && Date.now() - lastRefreshAt > 10000) autoRefresh();
