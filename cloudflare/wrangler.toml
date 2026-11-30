@@ -1,0 +1,10 @@
+# Cloudflare Pages project behind https://nightcrows-nc.pages.dev
+# (functions/[[path]].js). Set up / redeployed by scripts/setup-domain.js.
+name = "nightcrows-nc"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-01"
+
+# Where the host PC saves its current tunnel link (key "url").
+[[kv_namespaces]]
+binding = "LINKS"
+id = "e72ab3a5f1e94e22a547236c77216a8f"

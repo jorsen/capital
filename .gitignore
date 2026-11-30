@@ -6,3 +6,4 @@ scratch-icons/
 .env.local
 logs/
 tools/
+.wrangler/

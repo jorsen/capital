@@ -45,21 +45,32 @@ password): update your `.env.local`, then run
 fine) and commit `.env.local.enc`. **Never commit `.env.local` itself:** the
 repo is public.
 
-## Public link (reach the site from anywhere)
+## Public address: https://nightcrows-nc.pages.dev
 
-The host PC (the one with the bot token) gives the website a public HTTPS
-address with a free Cloudflare quick tunnel, so anyone can open it from
-their phone or another network while that PC is on. No account or router
-setup is needed.
+Anyone can open the site at **https://nightcrows-nc.pages.dev** from any
+phone or network while the host PC (the one with the bot token) is on. It's
+the same site as `http://localhost:3000`, with the same logins. While the
+host is off, the address shows a "Capital Records is offline" page that
+checks again every 30 seconds.
 
-- The address looks like `https://some-random-words.trycloudflare.com` and
-  **changes whenever the host restarts**. The current one is always:
-  - in the **#cave-attendance channel topic** ("🌐 Website: …"),
-  - in the bot's Discord status,
-  - in `logs\public-url.txt` on the host.
-- It's the same site as `http://localhost:3000`, with the same logins.
+How it works (all free):
+
+- The host runs a Cloudflare quick tunnel (`scripts/tunnel.js`). It gets a
+  random `*.trycloudflare.com` link that changes on every restart.
+  `cloudflared.exe` is downloaded into `tools\` the first time (not in git).
+- `nightcrows-nc.pages.dev` is a Cloudflare Pages project
+  (`cloudflare/functions/[[path]].js`) that forwards every visit to the
+  current link, which is saved in a Cloudflare KV store. The host saves each
+  new link there by itself, so the address never changes.
+- The address is also in the **#cave-attendance channel topic** and the
+  bot's Discord status, and in `logs\public-address.txt` on the host.
 - `PUBLIC_TUNNEL=off` in the host's `.env.local` turns it off.
-- `cloudflared.exe` is downloaded into `tools\` the first time (not in git).
+
+**Setting it up on a (new) host PC:** run `node scripts/setup-domain.js`
+once. It opens the browser to log in to the Cloudflare account that owns
+`nightcrows-nc`, then deploys and saves the current link. Without that
+login, the host still gets a working `trycloudflare.com` link, but the fixed
+address isn't updated.
 
 ## Version
 

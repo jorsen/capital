@@ -75,9 +75,10 @@ function enqueue(message) {
     .finally(() => queued.delete(message.id));
 }
 
-// The website's public link (scripts/tunnel.js writes it here on the host
-// PC); shown as the bot's Discord status whenever it isn't reading.
-const PUBLIC_URL_FILE = require('path').join(__dirname, '..', 'logs', 'public-url.txt');
+// The website's public address (scripts/tunnel.js writes it here on the host
+// PC: https://nightcrows-nc.pages.dev once that's set up, else the tunnel's
+// own link); shown as the bot's Discord status whenever it isn't reading.
+const PUBLIC_URL_FILE = require('path').join(__dirname, '..', 'logs', 'public-address.txt');
 function publicUrl() {
   try {
     return require('fs').readFileSync(PUBLIC_URL_FILE, 'utf8').trim();

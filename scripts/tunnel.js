@@ -16,7 +16,8 @@ const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const EXE = path.join(ROOT, 'tools', 'cloudflared.exe');
-const URL_FILE = path.join(ROOT, 'logs', 'public-url.txt');
+const URL_FILE = path.join(ROOT, 'logs', 'public-url.txt'); // the tunnel's own link
+const SHOW_FILE = path.join(ROOT, 'logs', 'public-address.txt'); // the address to tell people (fixed one when set up)
 const DOWNLOAD = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
 const LOCAL = `http://localhost:${process.env.PORT || 3000}`;
 const TOPIC_CHANNEL = process.env.DISCORD_PUBLIC_URL_CHANNEL_ID || process.env.DISCORD_CAVE_ATTENDANCE_CHANNEL_ID || '1494021948915585272';
@@ -53,6 +54,32 @@ async function publishToDiscord(url) {
   }
 }
 
+// The fixed address https://nightcrows-nc.pages.dev (cloudflare/, set up
+// by scripts/setup-domain.js) forwards to whatever link is saved in its KV
+// store: save each new one there. Uses the Cloudflare login wrangler keeps
+// on this PC; skipped until setup-domain.js has been run here.
+const FIXED_ADDRESS = 'https://nightcrows-nc.pages.dev';
+function fixedAddressId() {
+  try {
+    return /id = "([0-9a-f]{32})"/.exec(fs.readFileSync(path.join(ROOT, 'cloudflare', 'wrangler.toml'), 'utf8'))?.[1] || null;
+  } catch {
+    return null; // no cloudflare/ folder
+  }
+}
+function publishToFixedAddress(url) {
+  const id = fixedAddressId();
+  if (!id) return;
+  const child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `npx -y wrangler@4 kv key put url ${url} --namespace-id ${id} --remote`], {
+    cwd: path.join(ROOT, 'cloudflare'), windowsHide: true,
+  });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  child.on('exit', (code) => {
+    log(code === 0 ? `${FIXED_ADDRESS} now points here.` : `Could not update ${FIXED_ADDRESS} (run node scripts/setup-domain.js on this PC): ${out.trim().split('\n').slice(-2).join(' ')}`);
+  });
+}
+
 (async () => {
   if (process.env.PUBLIC_TUNNEL === 'off') {
     log('Public link is off (PUBLIC_TUNNEL=off).');
@@ -71,7 +98,10 @@ async function publishToDiscord(url) {
       found = true;
       fs.writeFileSync(URL_FILE, `${m[0]}\n`);
       log(`PUBLIC LINK: ${m[0]}`);
-      publishToDiscord(m[0]);
+      publishToFixedAddress(m[0]);
+      const shown = fixedAddressId() ? FIXED_ADDRESS : m[0];
+      fs.writeFileSync(SHOW_FILE, `${shown}\n`);
+      publishToDiscord(shown);
     }
   };
   child.stdout.on('data', onOutput);
@@ -79,6 +109,9 @@ async function publishToDiscord(url) {
   child.on('exit', (code) => {
     log(`The tunnel stopped (code ${code}).`);
     try { fs.unlinkSync(URL_FILE); } catch { /* already gone */ }
+    // The fixed address stays valid (it shows an "offline" page meanwhile);
+    // a bare tunnel link is gone for good.
+    if (!fixedAddressId()) try { fs.unlinkSync(SHOW_FILE); } catch { /* already gone */ }
     process.exit(1); // run-tunnel.bat starts it again
   });
   const stop = () => { child.kill(); process.exit(0); };
