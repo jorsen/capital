@@ -53,8 +53,17 @@ function check() {
   }
   const behind = Number(git('rev-list', '--count', `HEAD..${upstream}`));
   if (!behind) return note(`Up to date with ${upstream}.`);
-  if (git('status', '--porcelain', '--untracked-files=no')) {
-    return note(`${behind} new commit(s) on ${upstream}, but this PC has local code changes -- not updating it (commit or discard them first).`);
+  // Files changed on this PC. npm rewrites its lock files on some PCs (other
+  // npm version) -- that isn't anyone's edit, and it blocked updates for
+  // good, so it's undone. Anything else is a real local change: kept, and
+  // named in the log.
+  const localChanges = git('status', '--porcelain', '--untracked-files=no').split('\n').map((l) => l.slice(3).trim()).filter(Boolean);
+  const lockOnly = localChanges.filter((f) => /(^|\/)package-lock\.json$/.test(f));
+  if (lockOnly.length && lockOnly.length === localChanges.length) {
+    git('checkout', '--', ...lockOnly);
+    log(`Undid npm's changes to ${lockOnly.join(', ')} so the update can go ahead.`);
+  } else if (localChanges.length) {
+    return note(`${behind} new commit(s) on ${upstream}, but this PC has local code changes (${localChanges.slice(0, 5).join(', ')}${localChanges.length > 5 ? ', ...' : ''}) -- not updating it. Discard them (git checkout -- .) or run Setup again.`);
   }
 
   const before = git('rev-parse', 'HEAD');

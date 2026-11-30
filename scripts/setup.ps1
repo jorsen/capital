@@ -209,10 +209,17 @@ if (-not $AppDir) {
 if (Test-Path (Join-Path $AppDir '.git')) {
   Info "Found it in $AppDir -- updating..."
   $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-  $dirty = (& git -C $AppDir status --porcelain --untracked-files=no 2>$null)
+  $dirty = @(& git -C $AppDir status --porcelain --untracked-files=no 2>$null | ForEach-Object { $_.Substring(3).Trim() } | Where-Object { $_ })
+  # npm rewrites its lock files on some PCs -- not a real edit, and it would
+  # block updates for good: undo just those.
+  $lockOnly = @($dirty | Where-Object { $_ -match '(^|/)package-lock\.json$' })
+  if ($dirty.Count -and $lockOnly.Count -eq $dirty.Count) {
+    & git -C $AppDir checkout -- @lockOnly 2>$null
+    $dirty = @()
+  }
   $ErrorActionPreference = $prev
-  if ($dirty) {
-    Warn 'This copy has local code changes, so it was not updated (they are kept).'
+  if ($dirty.Count) {
+    Warn "This copy has local code changes ($($dirty -join ', ')), so it was not updated (they are kept)."
   } elseif (Invoke-Quiet "git -C `"$AppDir`" pull --ff-only") {
     Ok 'Up to date with GitHub'
   } else {
