@@ -225,6 +225,22 @@ if (Test-Path (Join-Path $AppDir '.git')) {
   } else {
     Warn 'Could not update from GitHub right now -- continuing with the copy already here.'
   }
+} elseif (& $isCheckout $AppDir) {
+  # A copy downloaded as a ZIP from GitHub ("capital-main"): the app's files
+  # but no .git, so it could never update. Link it to GitHub and bring it to
+  # the latest version; untracked files (.env.local, node_modules, logs) stay.
+  Info "Found a ZIP copy in $AppDir -- linking it to GitHub so it can update..."
+  $linked = (Invoke-Quiet 'git init -q' $AppDir) -and
+            (Invoke-Quiet 'git symbolic-ref HEAD refs/heads/main' $AppDir) -and
+            (Invoke-Quiet "git remote add origin $RepoUrl" $AppDir) -and
+            (Invoke-Quiet 'git fetch --depth 50 origin main' $AppDir) -and
+            (Invoke-Quiet 'git reset -q --hard origin/main' $AppDir) -and
+            (Invoke-Quiet 'git branch -q --set-upstream-to=origin/main' $AppDir)
+  if (-not $linked) {
+    Remove-Item (Join-Path $AppDir '.git') -Recurse -Force -ErrorAction SilentlyContinue
+    Stop-Setup 'Could not download the latest app from GitHub.' 'Check the internet connection and run Setup again.'
+  }
+  Ok 'Linked to GitHub and up to date'
 } else {
   if ((Test-Path $AppDir) -and (Get-ChildItem $AppDir -Force | Select-Object -First 1)) {
     Stop-Setup "The folder $AppDir already exists and isn't a Capital Records copy." 'Rename or delete that folder, then run Setup again.'
