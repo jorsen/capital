@@ -8,7 +8,8 @@
 #   powershell -File scripts\local-procs.ps1 -Check bot
 #   powershell -File scripts\local-procs.ps1 -Check updater
 #   powershell -File scripts\local-procs.ps1 -Stop            # stop all three
-#   powershell -File scripts\local-procs.ps1 -Restart         # restart the website and bot (their loops start them again)
+#   powershell -File scripts\local-procs.ps1 -Restart         # restart the website and bot (their loops start them again),
+#                                                             # and the public link if its code changed since it started
 param([string]$Check, [switch]$Stop, [switch]$Restart)
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path.TrimEnd('\')
@@ -53,6 +54,17 @@ if ($Restart) {
     if (-not $procs.Count) { Write-Output "$name was not running."; continue }
     foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
     Write-Output "$name restarting."
+  }
+  # The public link only if its own code changed since it started: restarting
+  # it takes https://nc-capital.pages.dev offline for a minute. Its loop and
+  # cloudflared go too (the whole tree), and start-hidden.vbs starts it fresh.
+  $tunnelLoops = @(Find-Tunnel)
+  $codeTime = (Get-Item (Join-Path $root 'scripts\tunnel.js'), (Join-Path $root 'lib\hostLease.js') -ErrorAction SilentlyContinue |
+    Measure-Object LastWriteTime -Maximum).Maximum
+  if ($codeTime -and @(Child-Nodes $tunnelLoops | Where-Object { $_.CreationDate -lt $codeTime }).Count) {
+    foreach ($p in $tunnelLoops) { & taskkill /pid $p.ProcessId /t /f *> $null }
+    Start-Process wscript.exe -ArgumentList "`"$root\scripts\start-hidden.vbs`"" -WindowStyle Hidden
+    Write-Output 'Public link restarting (its code changed).'
   }
 }
 
