@@ -7,3 +7,4 @@ scratch-icons/
 logs/
 tools/
 .wrangler/
+*.exe.old

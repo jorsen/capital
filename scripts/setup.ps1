@@ -200,6 +200,23 @@ if (Test-Command 'git') {
 Step 2 'Getting the Capital Records app'
 
 $isCheckout = { param($d) $d -and (Test-Path (Join-Path $d 'package.json')) -and (Test-Path (Join-Path $d 'scripts\setup-env.js')) }
+
+# When Setup runs from "Capital Records Setup.exe" inside the app folder,
+# Windows won't let git replace that running .exe ("unable to unlink old
+# 'Capital Records Setup.exe'"), which breaks the update. Windows does allow
+# renaming a running .exe: move it to .old and put an unlocked copy in its
+# place for git to overwrite. The .old is cleared on the next run.
+function Unlock-SetupExe([string]$dir) {
+  $exe = Join-Path $dir 'Capital Records Setup.exe'
+  $old = "$exe.old"
+  Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
+  if (-not (Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $old)) { return }
+  try {
+    Rename-Item -LiteralPath $exe -NewName (Split-Path $old -Leaf) -ErrorAction Stop
+    try { Copy-Item -LiteralPath $old -Destination $exe -ErrorAction Stop }
+    catch { Rename-Item -LiteralPath $old -NewName (Split-Path $exe -Leaf) -ErrorAction SilentlyContinue }
+  } catch { }
+}
 if (-not $AppDir) {
   if (& $isCheckout $LauncherDir) { $AppDir = $LauncherDir }
   elseif (& $isCheckout (Split-Path $PSScriptRoot -Parent)) { $AppDir = Split-Path $PSScriptRoot -Parent }
@@ -220,25 +237,31 @@ if (Test-Path (Join-Path $AppDir '.git')) {
   $ErrorActionPreference = $prev
   if ($dirty.Count) {
     Warn "This copy has local code changes ($($dirty -join ', ')), so it was not updated (they are kept)."
-  } elseif (Invoke-Quiet "git -C `"$AppDir`" pull --ff-only") {
-    Ok 'Up to date with GitHub'
   } else {
-    Warn 'Could not update from GitHub right now -- continuing with the copy already here.'
+    Unlock-SetupExe $AppDir
+    if (Invoke-Quiet "git -C `"$AppDir`" pull --ff-only") { Ok 'Up to date with GitHub' }
+    else { Warn 'Could not update from GitHub right now -- continuing with the copy already here.' }
   }
 } elseif (& $isCheckout $AppDir) {
   # A copy downloaded as a ZIP from GitHub ("capital-main"): the app's files
   # but no .git, so it could never update. Link it to GitHub and bring it to
   # the latest version; untracked files (.env.local, node_modules, logs) stay.
   Info "Found a ZIP copy in $AppDir -- linking it to GitHub so it can update..."
-  $linked = (Invoke-Quiet 'git init -q' $AppDir) -and
-            (Invoke-Quiet 'git symbolic-ref HEAD refs/heads/main' $AppDir) -and
-            (Invoke-Quiet "git remote add origin $RepoUrl" $AppDir) -and
-            (Invoke-Quiet 'git fetch --depth 50 origin main' $AppDir) -and
-            (Invoke-Quiet 'git reset -q --hard origin/main' $AppDir) -and
+  Remove-Item (Join-Path $AppDir '.git') -Recurse -Force -ErrorAction SilentlyContinue  # left by a failed earlier try
+  $fetched = (Invoke-Quiet 'git init -q' $AppDir) -and
+             (Invoke-Quiet 'git symbolic-ref HEAD refs/heads/main' $AppDir) -and
+             (Invoke-Quiet "git remote add origin $RepoUrl" $AppDir) -and
+             (Invoke-Quiet 'git fetch --depth 50 origin main' $AppDir)
+  if (-not $fetched) {
+    Remove-Item (Join-Path $AppDir '.git') -Recurse -Force -ErrorAction SilentlyContinue
+    Stop-Setup 'Could not download the latest app from GitHub.' 'Check the internet connection and run Setup again.'
+  }
+  Unlock-SetupExe $AppDir
+  $linked = (Invoke-Quiet 'git reset -q --hard origin/main' $AppDir) -and
             (Invoke-Quiet 'git branch -q --set-upstream-to=origin/main' $AppDir)
   if (-not $linked) {
     Remove-Item (Join-Path $AppDir '.git') -Recurse -Force -ErrorAction SilentlyContinue
-    Stop-Setup 'Could not download the latest app from GitHub.' 'Check the internet connection and run Setup again.'
+    Stop-Setup "Could not update the files in $AppDir (see the git message above)." 'Close any program using files in that folder, then run Setup again.'
   }
   Ok 'Linked to GitHub and up to date'
 } else {
