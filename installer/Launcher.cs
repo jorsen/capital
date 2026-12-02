@@ -10,9 +10,9 @@
 //      into "Capital Records", its components, the settings, then starts it
 //      hidden with the shortcuts. No Cloudflare sign-in: the host's tunnel
 //      proves itself to nc-capital.pages.dev with the bot token.
-// Which setup.ps1: the one next to this .exe when it sits in a Capital
-// Records folder; else the newest from GitHub; else (offline) the copy built
-// into the .exe. Running it again updates and repairs, keeping the settings.
+// Which setup.ps1: the newest from GitHub; offline, the one next to this .exe
+// when it sits in a Capital Records folder, else the copy built into the .exe.
+// (CAPITAL_SETUP_SCRIPT=<path> runs a local script instead, for testing.) Running it again updates and repairs, keeping the settings.
 // Look and flow match the Sovereign app's installer. Rebuild with
 // installer\build.bat.
 using System;
@@ -554,8 +554,11 @@ class SetupForm : Form
         // For testing the window with a stand-in script.
         string forced = Environment.GetEnvironmentVariable("CAPITAL_SETUP_SCRIPT");
         if (!string.IsNullOrEmpty(forced) && File.Exists(forced)) return forced;
+        // Always the latest script from GitHub first, even inside a copy of
+        // the app: an old ZIP or clone would otherwise keep running the setup
+        // bugs it was downloaded with. Offline: the copy's own script, else
+        // the one built into this .exe.
         string local = Path.Combine(launcherDir, @"scripts\setup.ps1");
-        if (inCheckout) return local;
         string temp = Path.Combine(Path.GetTempPath(), "capital-records-setup.ps1");
         try
         {
@@ -568,6 +571,7 @@ class SetupForm : Form
         }
         catch
         {
+            if (inCheckout) return local;
             using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("setup.ps1"))
             using (var file = File.Create(temp)) res.CopyTo(file);
             return temp;
