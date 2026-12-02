@@ -11,7 +11,8 @@
 // it started (or while it was off) are left alone, unless
 // CAVE_OCR_CATCH_UP_DAYS is set to look back that many days on start.
 //
-// Run only ONE copy at a time: two would both answer every post.
+// Only ONE copy may run at a time (two would both answer every post): with
+// several host PCs, lib/hostLease.js picks one and the rest stand by.
 const path = require('path');
 const dotenv = require('dotenv');
 // This folder's .env first, then the app's own .env.local / .env (none
@@ -249,14 +250,26 @@ function startJobs() {
 client.on('error', (err) => console.error('Discord client error:', err));
 process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
 
-// A refused token used to leave the bot running but never connected (the
-// error only reached the unhandled-rejection log). Say it plainly, then exit
-// after a while so the loop retries -- e.g. once the token is replaced in
-// .env.local (run Setup again) -- without hammering Discord.
-client.login(TOKEN).catch((err) => {
-  const refused = err?.code === 'TokenInvalid' || /token/i.test(err?.message || '');
-  console.error(refused
-    ? 'Discord refused the bot token in .env.local (it was reset or is wrong). This PC cannot run the bot until it has the current one: run Capital Records Setup again (Host PC) and paste the new token -- or choose Member PC if another PC is the host now.'
-    : `Could not connect to Discord: ${err?.message || err}`);
-  setTimeout(() => process.exit(1), (refused ? 10 : 1) * 60 * 1000);
-});
+// Only one host PC runs the bot (lib/hostLease.js): on a second one it waits
+// on standby and takes over if the first goes offline. If another PC took
+// over while this one was away (asleep), step down: exit, and
+// start-bot.bat's loop brings it back on standby.
+const { holdHostLease } = require('../lib/hostLease');
+holdHostLease({
+  log: (msg) => console.log(`[${new Date().toLocaleString()}] ${msg}`),
+  onLost: () => {
+    client.destroy();
+    process.exit(0);
+  },
+}).then(() =>
+  // A refused token used to leave the bot running but never connected (the
+  // error only reached the unhandled-rejection log). Say it plainly, then exit
+  // after a while so the loop retries -- e.g. once the token is replaced in
+  // .env.local (run Setup again) -- without hammering Discord.
+  client.login(TOKEN).catch((err) => {
+    const refused = err?.code === 'TokenInvalid' || /token/i.test(err?.message || '');
+    console.error(refused
+      ? 'Discord refused the bot token in .env.local (it was reset or is wrong). This PC cannot run the bot until it has the current one: run Capital Records Setup again (Host PC) and paste the new token -- or choose Member PC if another PC is the host now.'
+      : `Could not connect to Discord: ${err?.message || err}`);
+    setTimeout(() => process.exit(1), (refused ? 10 : 1) * 60 * 1000);
+  }));

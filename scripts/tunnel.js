@@ -9,7 +9,8 @@
 //   - logs\public-url.txt (the bot shows it as its Discord status)
 //   - the #cave-attendance channel topic ("🌐 Website: <link>" line)
 //
-// PUBLIC_TUNNEL=off in .env.local turns it off on a PC.
+// PUBLIC_TUNNEL=off in .env.local turns it off on a PC. With several host
+// PCs, only the one holding the host lease (lib/hostLease.js) runs it.
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -96,10 +97,22 @@ async function publishToFixedAddress(url) {
     log('Public link is off (PUBLIC_TUNNEL=off).');
     return setInterval(() => {}, 1 << 30); // stay idle; the loop would just restart it
   }
+  // Only the host PC holding the lease (lib/hostLease.js) gives out the
+  // public link; a second host PC waits here and takes over if it goes away.
+  let child = null;
+  await require('../lib/hostLease').holdHostLease({
+    log,
+    onLost: () => {
+      child?.removeAllListeners('exit');
+      child?.kill();
+      try { fs.unlinkSync(URL_FILE); } catch { /* already gone */ }
+      process.exit(1); // run-tunnel.bat starts it again, on standby
+    },
+  });
   await ensureCloudflared();
   fs.mkdirSync(path.dirname(URL_FILE), { recursive: true });
   log(`Starting the tunnel to ${LOCAL}...`);
-  const child = spawn(EXE, ['tunnel', '--no-autoupdate', '--url', LOCAL], { cwd: ROOT, windowsHide: true });
+  child = spawn(EXE, ['tunnel', '--no-autoupdate', '--url', LOCAL], { cwd: ROOT, windowsHide: true });
   let found = false;
   const onOutput = (chunk) => {
     const text = chunk.toString();
