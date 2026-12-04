@@ -611,38 +611,34 @@ function renderSessionContent() {
       return;
     }
     const winner = eligible[Math.floor(Math.random() * eligible.length)];
+    // One request does the whole draw (see /raffle-draw in lib/app.js); the
+    // button stays locked until it answers, so a second click can't draw
+    // again from a list that's about to change.
+    const drawBtn = content.querySelector('#raffleDrawBtn');
+    drawBtn.disabled = true;
+    drawBtn.textContent = 'Drawing…';
     try {
-      if (qty === record.quantity) {
-        const updated = await api(`/api/loot/${session.id}/records/${recordId}`, {
-          method: 'PUT',
-          body: JSON.stringify({ recipientId: winner.id, viaRaffle: true }),
-        });
-        Object.assign(record, updated);
+      const result = await api(`/api/loot/${session.id}/raffle-draw`, {
+        method: 'POST',
+        body: JSON.stringify({ recordId, quantity: qty, winnerId: winner.id }),
+      });
+      if (result.remaining) {
+        Object.assign(record, result.remaining);
+        session.records.push(result.record);
       } else {
-        const newRecord = await api(`/api/loot/${session.id}/records`, {
-          method: 'POST',
-          body: JSON.stringify({ recipientId: winner.id, item: record.item, quantity: qty, viaRaffle: true }),
-        });
-        session.records.push(newRecord);
-        const updated = await api(`/api/loot/${session.id}/records/${recordId}`, {
-          method: 'PUT',
-          body: JSON.stringify({ quantity: record.quantity - qty }),
-        });
-        Object.assign(record, updated);
+        Object.assign(record, result.record);
       }
-      try {
-        const logEntry = await api(`/api/loot/${session.id}/raffle-log`, {
-          method: 'POST',
-          body: JSON.stringify({ message: `🏆 ${winner.name} won ${record.item} (x${qty})` }),
-        });
-        session.raffleLog.push(logEntry);
-      } catch (logErr) {
-        // non-fatal — the draw itself already succeeded
-      }
+      session.raffleLog.push(result.logEntry);
       renderSessionContent();
-      toast(`🏆 ${winner.name} wins ${record.item} (x${qty})!`);
+      toast(`🏆 ${result.record.recipientName} wins ${result.record.item} (x${qty})!`);
     } catch (err) {
       toast(err.message);
+      // The page was out of date (another tab/PC changed this item): reload it.
+      if (/page will refresh/.test(err.message)) loadSessionData(session.id);
+      else {
+        drawBtn.disabled = false;
+        drawBtn.textContent = 'Draw';
+      }
     }
   });
 
