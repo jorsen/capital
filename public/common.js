@@ -45,21 +45,47 @@ const sessionReady = loadSession();
 const viewData = { paths: new Set(), lastBody: new Map() };
 
 async function api(path, opts) {
+  const method = (opts && opts.method) || 'GET';
   const res = await fetch(path, {
     headers: { 'Content-Type': 'application/json' },
     ...opts,
   });
   if (!res.ok) {
+    // Deleting something that's already gone (a double-click, or another
+    // tab/PC deleted it first) has done what was asked: not an error.
+    if (res.status === 404 && method === 'DELETE') {
+      noteOwnChange();
+      return null;
+    }
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || `Request failed (${res.status})`);
   }
+  if (method !== 'GET') noteOwnChange();
   if (res.status === 204) return null;
   const text = await res.text();
-  if (!opts || !opts.method || opts.method === 'GET') {
+  if (method === 'GET') {
     viewData.paths.add(path);
     viewData.lastBody.set(path, text);
   }
   return text ? JSON.parse(text) : null;
+}
+
+// After a change made on this page (the page already shows it), take a new
+// snapshot of the page's data, so the auto-refresh doesn't mistake our own
+// change for someone else's and redraw the page 30s later. Waits for a
+// moment of quiet, so a run of quick edits is one snapshot.
+function noteOwnChange() {
+  clearTimeout(noteOwnChange._t);
+  noteOwnChange._t = setTimeout(async () => {
+    for (const path of [...viewData.paths]) {
+      try {
+        const res = await fetch(path, { headers: { 'Content-Type': 'application/json' } });
+        if (res.ok) viewData.lastBody.set(path, await res.text());
+      } catch {
+        /* offline for a moment: the next check redraws if needed */
+      }
+    }
+  }, 1500);
 }
 
 // True when any data the open page loaded has changed since it was shown.

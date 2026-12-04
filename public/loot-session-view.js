@@ -539,8 +539,12 @@ function renderSessionContent() {
 
   content.querySelector('#deleteSessionBtn').addEventListener('click', async () => {
     if (!confirm(`Delete ${session.date} and all its loot records?`)) return;
-    await api(`/api/loot/${session.id}`, { method: 'DELETE' });
-    window.location.hash = '#/loot';
+    try {
+      await api(`/api/loot/${session.id}`, { method: 'DELETE' });
+      window.location.hash = '#/loot';
+    } catch (err) {
+      toast(err.message);
+    }
   });
 
   content.querySelector('#printRaffleBtn').addEventListener('click', () => {
@@ -758,10 +762,17 @@ function renderSessionContent() {
 
   content.querySelectorAll('[data-del-record]').forEach((btn) => {
     btn.addEventListener('click', async () => {
+      if (btn.disabled) return; // a double-click deletes once
+      btn.disabled = true;
       const recordId = btn.getAttribute('data-del-record');
-      await api(`/api/loot/${session.id}/records/${recordId}`, { method: 'DELETE' });
-      session.records = session.records.filter((r) => r.id !== recordId);
-      renderSessionContent();
+      try {
+        await api(`/api/loot/${session.id}/records/${recordId}`, { method: 'DELETE' });
+        session.records = session.records.filter((r) => r.id !== recordId);
+        renderSessionContent();
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message);
+      }
     });
   });
 
