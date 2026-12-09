@@ -153,6 +153,7 @@ client.once('clientReady', async () => {
     console.log(`Logged in as ${client.user.tag} -- watching channel(s) ${channelIds.join(', ')}`);
     setStatus(null);
     startJobs();
+    queueGrowthHowTo(0); // on start too: entries made while it was off
     await catchUp();
   } catch (err) {
     console.error(err.message);
@@ -160,7 +161,55 @@ client.once('clientReady', async () => {
   }
 });
 
+// #🏆growth-rate: the how-to for /growth stays the channel's last message.
+// After every new message there (a /growth entry, a question...), the bot's
+// previous how-to is deleted and posted again at the bottom -- a few
+// seconds later, so a burst of entries moves it once.
+const GROWTH_CHANNEL_ID = process.env.DISCORD_GROWTH_CHANNEL_ID || '1494021948412264659';
+const GROWTH_HOWTO_TITLE = '📈 How to send your Growth Rate';
+const GROWTH_SAMPLE = path.join(__dirname, '..', 'public', 'discord-assets', 'growth-sample.webp');
+const isGrowthHowTo = (m) => m.author?.id === client.user?.id && m.embeds?.[0]?.title === GROWTH_HOWTO_TITLE;
+let growthHowToId = null;
+let growthTimer = null;
+let growthMoving = Promise.resolve();
+async function moveGrowthHowTo() {
+  const channel = await client.channels.fetch(GROWTH_CHANNEL_ID);
+  const recent = await channel.messages.fetch({ limit: 30 });
+  if (recent.first() && isGrowthHowTo(recent.first())) { growthHowToId = recent.first().id; return; } // already last
+  const old = new Set(recent.filter(isGrowthHowTo).map((m) => m.id));
+  if (growthHowToId) old.add(growthHowToId);
+  const sent = await channel.send({
+    embeds: [{
+      title: GROWTH_HOWTO_TITLE,
+      color: 0xf2a93c,
+      description: [
+        '1. Type **`/growth`** in this channel and pick the **Capital Records** command.',
+        '2. **value**: your Growth Rate number, digits only (e.g. `612345`).',
+        '3. **screenshot**: attach a screenshot that shows your Growth Rate (like the example below).',
+        '4. **class**: only the first time, or if your class changed.',
+        '5. Press **Enter**: your entry is posted here and saved on the website.',
+        '',
+        '⚠️ Your Discord nickname must be your in-game name (e.g. `CAP | Name`).',
+      ].join('\n'),
+      image: { url: 'attachment://growth-sample.webp' },
+    }],
+    files: [{ attachment: GROWTH_SAMPLE, name: 'growth-sample.webp' }],
+  });
+  growthHowToId = sent.id;
+  for (const id of old) await channel.messages.delete(id).catch(() => {}); // already gone is fine
+}
+function queueGrowthHowTo(delayMs = 5000) {
+  clearTimeout(growthTimer);
+  growthTimer = setTimeout(() => {
+    growthMoving = growthMoving.then(moveGrowthHowTo).catch((err) => console.error('growth how-to failed:', err.message));
+  }, delayMs);
+}
+
 client.on('messageCreate', (message) => {
+  if (message.channelId === GROWTH_CHANNEL_ID) {
+    if (!isGrowthHowTo(message)) queueGrowthHowTo();
+    return;
+  }
   if (!channelIds.includes(message.channelId) || message.author?.bot) return;
   if (!message.attachments.size) return;
   enqueue(message);
