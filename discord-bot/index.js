@@ -172,25 +172,45 @@ const isGrowthHowTo = (m) => m.author?.id === client.user?.id && m.embeds?.[0]?.
 let growthHowToId = null;
 let growthTimer = null;
 let growthMoving = Promise.resolve();
+// English, Traditional Chinese, Japanese.
+const GROWTH_HOWTO_TEXT = [
+  '**🇬🇧 English**',
+  '1. Type **`/growth`** in this channel and pick the **Capital Records** command.',
+  '2. **value**: your Growth Rate number, digits only (e.g. `612345`).',
+  '3. **screenshot**: attach a screenshot that shows your Growth Rate (like the example below).',
+  '4. **class**: only the first time, or if your class changed.',
+  '5. Press **Enter**: your entry is posted here and saved on the website.',
+  '⚠️ Your Discord nickname must be your in-game name (e.g. `CAP | Name`).',
+  '',
+  '**🇹🇼 中文**',
+  '1. 在本頻道輸入 **`/growth`**，並選擇 **Capital Records** 的指令。',
+  '2. **value**：你的成長率數字，只填數字（例如 `612345`）。',
+  '3. **screenshot**：附上顯示你成長率的截圖（如下方範例）。',
+  '4. **class**：只在第一次或更換職業時填寫。',
+  '5. 按 **Enter**：你的紀錄會發佈在這裡，並儲存到網站。',
+  '⚠️ 你的 Discord 暱稱必須和遊戲名稱相同（例如 `CAP | Name`）。',
+  '',
+  '**🇯🇵 日本語**',
+  '1. このチャンネルで **`/growth`** と入力し、**Capital Records** のコマンドを選びます。',
+  '2. **value**：成長率の数字（数字のみ。例：`612345`）。',
+  '3. **screenshot**：成長率が写っているスクリーンショットを添付します（下の例を参照）。',
+  '4. **class**：初回、または職業を変えたときだけ入力します。',
+  '5. **Enter** を押すと、ここに投稿され、ウェブサイトに保存されます。',
+  '⚠️ Discord のニックネームはゲーム内の名前と同じにしてください（例：`CAP | Name`）。',
+].join('\n');
 async function moveGrowthHowTo() {
   const channel = await client.channels.fetch(GROWTH_CHANNEL_ID);
   const recent = await channel.messages.fetch({ limit: 30 });
-  if (recent.first() && isGrowthHowTo(recent.first())) { growthHowToId = recent.first().id; return; } // already last
+  const last = recent.first();
+  // Already last, with the current text: nothing to do. (Old text: posted again.)
+  if (last && isGrowthHowTo(last) && last.embeds[0].description === GROWTH_HOWTO_TEXT) { growthHowToId = last.id; return; }
   const old = new Set(recent.filter(isGrowthHowTo).map((m) => m.id));
   if (growthHowToId) old.add(growthHowToId);
   const sent = await channel.send({
     embeds: [{
       title: GROWTH_HOWTO_TITLE,
       color: 0xf2a93c,
-      description: [
-        '1. Type **`/growth`** in this channel and pick the **Capital Records** command.',
-        '2. **value**: your Growth Rate number, digits only (e.g. `612345`).',
-        '3. **screenshot**: attach a screenshot that shows your Growth Rate (like the example below).',
-        '4. **class**: only the first time, or if your class changed.',
-        '5. Press **Enter**: your entry is posted here and saved on the website.',
-        '',
-        '⚠️ Your Discord nickname must be your in-game name (e.g. `CAP | Name`).',
-      ].join('\n'),
+      description: GROWTH_HOWTO_TEXT,
       image: { url: 'attachment://growth-sample.webp' },
     }],
     files: [{ attachment: GROWTH_SAMPLE, name: 'growth-sample.webp' }],
