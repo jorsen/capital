@@ -274,11 +274,43 @@ client.on('raw', async (packet) => {
 //   notify-spawns:        "boss spawning soon" @everyone pings in the boss
 //                         channel -- on unless NOTIFY_SPAWNS=off
 const SITE_URL = (process.env.LOCAL_SITE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+const SPAWN_PATH = '/api/discord/notify-spawns';
 const JOBS = [
   { path: '/api/discord/poll-cave-attendance', everyMs: 60 * 1000 },
   { path: '/api/discord/poll-boss-kills', everyMs: 60 * 1000 },
-  ...(process.env.NOTIFY_SPAWNS !== 'off' ? [{ path: '/api/discord/notify-spawns', everyMs: 60 * 1000 }] : []),
+  ...(process.env.NOTIFY_SPAWNS !== 'off' ? [{ path: SPAWN_PATH, everyMs: 60 * 1000 }] : []),
 ];
+// Spawn pings at the exact moment: notify-spawns says when its next ping is
+// due (nextPingAt), and this calls it again right then -- the every-minute
+// check alone could be up to a minute late. The endpoint claims each ping
+// before posting, so this call and the minute check never both post it.
+let exactPingTimer = null;
+let exactPingAt = null;
+function scheduleExactPing(nextPingAt) {
+  const at = nextPingAt ? new Date(nextPingAt).getTime() : NaN;
+  if (!Number.isFinite(at) || at === exactPingAt) return;
+  clearTimeout(exactPingTimer);
+  exactPingAt = at;
+  // setTimeout can't wait longer than ~24.8 days; the minute check
+  // reschedules long before then anyway.
+  const wait = Math.min(Math.max(at - Date.now(), 0) + 50, 24 * 60 * 60 * 1000);
+  exactPingTimer = setTimeout(async () => {
+    exactPingAt = null;
+    try {
+      const res = await fetch(`${SITE_URL}${SPAWN_PATH}`, {
+        method: 'POST',
+        headers: process.env.CRON_SECRET ? { Authorization: `Bearer ${process.env.CRON_SECRET}` } : {},
+        signal: AbortSignal.timeout(60 * 1000),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (body.notified?.length) console.log(`[${new Date().toLocaleString()}] spawn ping: ${body.notified.join(', ')}`);
+      scheduleExactPing(body.nextPingAt);
+    } catch (err) {
+      console.error(`[${new Date().toLocaleString()}] spawn ping failed: ${err.message} -- the minute check retries`);
+    }
+  }, wait);
+}
+
 function startJobs() {
   for (const job of JOBS) {
     let running = false;
@@ -295,6 +327,7 @@ function startJobs() {
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(`HTTP ${res.status} ${body.error || ''}`.trim());
         if (body.skipped) throw new Error(`skipped: ${body.reason}`);
+        if (job.path === SPAWN_PATH) scheduleExactPing(body.nextPingAt);
         const logged = (body.results || []).filter((r) => !r.skipped);
         if (logged.length || body.matchedBosses?.length || body.notified?.length) {
           console.log(`[${new Date().toLocaleString()}] ${job.path}: ${JSON.stringify(logged.length ? logged.map((r) => `${r.boss} ${r.date} (${(r.matchedNames || []).length} names)`) : body.matchedBosses || body.notified)}`);
