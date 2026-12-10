@@ -1,0 +1,20 @@
+# Boss spawn pings from Cloudflare (worker.js) -- runs with every PC off.
+name = "capital-spawn-pings"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+# #cave-attendance, the same channel the host PC pings (scripts/setup-env.js).
+DISCORD_BOSS_CHANNEL_ID = "1494021948915585272"
+# "off" stops the pings from here (the host PC has its own NOTIFY_SPAWNS).
+NOTIFY_SPAWNS = "on"
+
+# Secrets (set once, never in git):
+#   npx wrangler@4 secret put DATABASE_URL
+#   npx wrangler@4 secret put DISCORD_BOT_TOKEN
+
+[observability]
+enabled = true
