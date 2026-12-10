@@ -271,13 +271,13 @@ client.on('raw', async (packet) => {
 // this PC's local website (start-all / install.bat run both).
 //   poll-cave-attendance: typed attendance lists in #cave-attendance
 //   poll-boss-kills:      kills posted in Discord -> restart boss timers
-//   notify-spawns:        "boss spawning soon" pings -- off unless
-//                         NOTIFY_SPAWNS=on (they'd been off since Oct 2026)
+//   notify-spawns:        "boss spawning soon" @everyone pings in the boss
+//                         channel -- on unless NOTIFY_SPAWNS=off
 const SITE_URL = (process.env.LOCAL_SITE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
 const JOBS = [
   { path: '/api/discord/poll-cave-attendance', everyMs: 60 * 1000 },
   { path: '/api/discord/poll-boss-kills', everyMs: 60 * 1000 },
-  ...(process.env.NOTIFY_SPAWNS === 'on' ? [{ path: '/api/discord/notify-spawns', everyMs: 60 * 1000 }] : []),
+  ...(process.env.NOTIFY_SPAWNS !== 'off' ? [{ path: '/api/discord/notify-spawns', everyMs: 60 * 1000 }] : []),
 ];
 function startJobs() {
   for (const job of JOBS) {

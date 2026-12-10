@@ -114,9 +114,9 @@ minute, on its own PC:
 - **poll-boss-kills** restarts boss timers from kills posted in Discord.
   Screenshot posts are skipped here; their kill time comes from the loot
   list when the Review is saved.
-- **notify-spawns** ("boss spawning soon" pings) is **off** unless
-  `NOTIFY_SPAWNS=on` is in `.env.local` (they had been off since October
-  2026).
+- **notify-spawns** posts "@everyone ⏰ *boss* spawns in about 5 minutes!"
+  in the boss channel (#cave-attendance) before each interval boss
+  respawns. `NOTIFY_SPAWNS=off` in the bot PC's `.env.local` turns it off.
 
 The jobs call the local website, so the bot's PC runs both (install.bat
 does this). Lines appear in `logsot.log` only when something is logged or
