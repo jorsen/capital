@@ -22,6 +22,17 @@ Members can log a cave boss kill by posting **screenshots** in
 The post gets the bot's marks: 🔍 reading · 📝 Review posted · ✅ saved ·
 ❌ cancelled or unreadable.
 
+## Boss timers from the game's boss list
+
+Post a screenshot of the **in-game boss list** (the rows showing
+`Hotura · 31 m left`) with no boss name in the message, or with a word like
+`timer` / `spawn`. The bot reads each boss's countdown and sets its next
+spawn to match the game (lib/bossListScan.js), then replies with the new
+spawn times and marks the post ✅. If the boss's last logged kill is from
+the same cycle, it also corrects that boss's respawn interval when it's off
+by 2–60 minutes. A screenshot that isn't the boss list goes on to the
+attendance reader as before.
+
 Typed-list posts work exactly as before. A post with a typed attendee
 list is always left to the website's own sync, even if a screenshot is
 attached. Only posts with screenshots and **no** typed names are read

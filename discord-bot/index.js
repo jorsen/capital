@@ -35,7 +35,15 @@ if (missing.length) {
   process.exit(1);
 }
 
-const { reviewScreenshotPost, loadContext } = require('../lib/caveOcrScan');
+const { reviewScreenshotPost, loadContext, findBoss } = require('../lib/caveOcrScan');
+const { scanBossListPost } = require('../lib/bossListScan');
+
+// A screenshot of the game's boss list ("Hotura · 31 m left") sets the boss
+// timers (lib/bossListScan.js). It's tried first for posts the attendance
+// reader would refuse anyway (no boss name in the text), or that say they're
+// about timers; a screenshot that isn't the list goes on to attendance.
+const BOSS_LIST_WORDS = /\b(timers?|spawns?|spawning|respawn|left)\b/i;
+const mayBeBossList = (rest, ctx) => !findBoss(rest.content, ctx.bosses) || BOSS_LIST_WORDS.test(rest.content);
 
 // MessageContent is privileged: turn on "Message Content Intent" under
 // Bot in the Discord Developer Portal, or the bot sees empty posts.
@@ -69,7 +77,18 @@ function enqueue(message) {
   queue = queue
     .then(async () => {
       const ctx = await loadContext();
-      const result = await reviewScreenshotPost(toRest(message), { ctx, onStatus: setStatus });
+      const rest = toRest(message);
+      if (mayBeBossList(rest, ctx)) {
+        setStatus('reading the boss list');
+        const list = await scanBossListPost(rest)
+          .catch((err) => (console.error(`boss list check of ${message.id} failed:`, err.message), { handled: false }))
+          .finally(() => setStatus(null));
+        if (list.handled) {
+          console.log(`[${new Date().toLocaleString()}] ${message.id}: ${list.result}`);
+          return;
+        }
+      }
+      const result = await reviewScreenshotPost(rest, { ctx, onStatus: setStatus });
       if (!result.startsWith('skipped')) console.log(`[${new Date().toLocaleString()}] ${message.id}: ${result}`);
     })
     .catch((err) => console.error(`post ${message.id} failed:`, err))
