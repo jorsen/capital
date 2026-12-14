@@ -2092,3 +2092,19 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 }
 .app-version:empty { display: none; }
 @media print { .app-version { display: none; } }
+
+/* ---------- Capital / Knight roster (Members and Knight Members pages) ---------- */
+.members-page-heading { margin: 0 auto 0 0; font-size: 15px; font-weight: 600; color: var(--text-muted); align-self: center; }
+.roster-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+  border: 1px solid transparent;
+}
+.roster-badge.capital { color: var(--gold); background: var(--gold-soft); border-color: rgba(242, 169, 60, 0.35); }
+.roster-badge.knight { color: #8ab4ff; background: rgba(138, 180, 255, 0.12); border-color: rgba(138, 180, 255, 0.35); }

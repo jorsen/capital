@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=106">
+  <link rel="stylesheet" href="styles.css?v=107">
 </head>
 <body>
   <div class="app viz-root">
@@ -25,6 +25,10 @@
           <a href="#/members" data-view="members" class="nav-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span data-i18n="nav.members">Members</span>
+          </a>
+          <a href="#/knights" data-view="knights" class="nav-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 3v6c0 5-3.5 9-7 11-3.5-2-7-6-7-11V5l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+            <span>Knight Members</span>
           </a>
           <a href="#/queue" data-view="queue" class="nav-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
@@ -72,6 +76,7 @@
     <!-- ===================== MEMBERS VIEW ===================== -->
     <div id="view-members" class="view hidden">
       <div class="view-header">
+        <h2 id="membersPageHeading" class="members-page-heading">Capital Members</h2>
         <a href="/api/members/export" class="btn small" data-i18n="members.exportExcel">Export to Excel</a>
         <button id="manageClassesBtn" class="btn small admin-only" data-i18n="common.manageClasses">Manage Classes</button>
         <button id="addMemberBtn" class="btn primary admin-only" data-i18n="members.addMember">+ Add Member</button>
@@ -1025,7 +1030,7 @@
 
   <script src="common.js?v=43"></script>
   <script src="item-categories.js?v=36"></script>
-  <script src="members-view.js?v=32"></script>
+  <script src="members-view.js?v=34"></script>
   <script src="queue-view.js?v=30"></script>
   <script src="loot-view.js?v=31"></script>
   <script src="loot-session-view.js?v=38"></script>
@@ -1046,7 +1051,7 @@
   <script src="activity-log-view.js?v=5"></script>
   <script src="auth.js?v=29"></script>
   <script src="i18n.js?v=16"></script>
-  <script src="router.js?v=39"></script>
+  <script src="router.js?v=40"></script>
   <script src="version.js?v=1"></script>
 </body>
 </html>

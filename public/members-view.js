@@ -6,7 +6,15 @@ const membersState = {
   sortKey: 'latest',
   sortDir: -1,
   loaded: false,
+  // 'capital': the Members page (the guild only). 'all': the Knight Members
+  // page -- everyone, other guilds of the alliance too.
+  roster: 'capital',
 };
+
+// The members this page shows.
+function visibleMembers() {
+  return membersState.roster === 'all' ? membersState.members : membersState.members.filter((m) => m.roster !== 'knight');
+}
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -30,7 +38,9 @@ function growthClass(rate) {
 
 // ---------- Load ----------
 
-async function loadMembersData() {
+async function loadMembersData(roster = 'capital') {
+  membersState.roster = roster;
+  applyRosterLabels();
   const [classes, members] = await Promise.all([api('/api/classes'), api('/api/members')]);
   membersState.classes = classes;
   membersState.members = members;
@@ -52,10 +62,21 @@ function populateClassOptions() {
   filter.value = current;
 }
 
+// Page title, counter label and export link for the page being shown.
+function applyRosterLabels() {
+  const all = membersState.roster === 'all';
+  const label = document.querySelector('#view-members [data-i18n="members.statMembers"]');
+  if (label) label.textContent = all ? 'Knight Members' : t('members.statMembers');
+  const exportLink = document.querySelector('#view-members a[href^="/api/members/export"]');
+  if (exportLink) exportLink.setAttribute('href', all ? '/api/members/export?roster=all' : '/api/members/export');
+  const heading = document.getElementById('membersPageHeading');
+  if (heading) heading.textContent = all ? 'Knight Members · Capital and the other guilds · all of them count in caves' : 'Capital Members';
+}
+
 // ---------- Render orchestration ----------
 
 function getFilteredSortedMembers() {
-  let list = membersState.members.filter((m) => {
+  let list = visibleMembers().filter((m) => {
     const q = membersState.search.toLowerCase();
     const matchesSearch = m.name.toLowerCase().includes(q) || (m.alias || '').toLowerCase().includes(q);
     const matchesClass = !membersState.classFilter || m.className === membersState.classFilter;
@@ -84,7 +105,7 @@ function renderMembersView() {
 }
 
 function renderStats() {
-  const members = membersState.members;
+  const members = visibleMembers();
   document.getElementById('statTotal').textContent = members.length;
 
   let top = null;
@@ -103,7 +124,7 @@ function renderClassChart() {
 
   const counts = membersState.classes.map((c) => ({
     className: c,
-    count: membersState.members.filter((m) => m.className === c).length,
+    count: visibleMembers().filter((m) => m.className === c).length,
   }));
   counts.sort((a, b) => b.count - a.count);
 
@@ -188,14 +209,14 @@ function renderTable() {
   const list = getFilteredSortedMembers();
   const body = document.getElementById('membersBody');
   body.innerHTML = '';
-  document.getElementById('membersEmptyState').classList.toggle('hidden', membersState.members.length !== 0);
+  document.getElementById('membersEmptyState').classList.toggle('hidden', visibleMembers().length !== 0);
   updateSortIndicators();
 
   list.forEach((m) => {
     const tr = document.createElement('tr');
     const g = latestGrowth(m);
     tr.innerHTML = `
-      <td><span class="member-name"><span class="avatar">${escapeHtml(initials(m.name))}</span>${escapeHtml(memberDisplayName(m))}</span></td>
+      <td><span class="member-name"><span class="avatar">${escapeHtml(initials(m.name))}</span>${escapeHtml(memberDisplayName(m))}${membersState.roster === 'all' ? ` <span class="roster-badge ${m.roster === 'knight' ? 'knight' : 'capital'}">${m.roster === 'knight' ? 'Knight' : 'Capital'}</span>` : ''}</span></td>
       <td><span class="class-badge">${escapeHtml(m.className)}</span></td>
       <td class="col-right growth-value ${growthClass(g?.rate)}">${fmtRate(g?.rate)}</td>
       <td class="col-center sparkline-cell"></td>
@@ -295,6 +316,7 @@ function renderMemberModal(member) {
       <label style="flex:1; min-width:140px;">Name<input name="name" value="${escapeHtml(member.name)}" required></label>
       <label style="flex:1; min-width:140px;"><span>Alias <span style="color:var(--text-muted); font-weight:400;">(optional)</span></span><input name="alias" value="${escapeHtml(member.alias || '')}"></label>
       <label style="flex:1; min-width:160px;">Class<select name="className">${classOptions}</select></label>
+      <label style="flex:1; min-width:140px;">Roster<select name="roster"><option value="capital" ${member.roster !== 'knight' ? 'selected' : ''}>Capital (Members page)</option><option value="knight" ${member.roster === 'knight' ? 'selected' : ''}>Knight (other guild)</option></select></label>
       <button type="submit" class="btn small admin-only">Save Changes</button>
       <button type="button" class="btn small danger admin-only" id="deleteMemberBtn">Delete Member</button>
     </form>
@@ -325,6 +347,7 @@ function renderMemberModal(member) {
         name: fd.get('name'),
         alias: fd.get('alias'),
         className: fd.get('className'),
+        roster: fd.get('roster'),
       }),
     });
     Object.assign(member, updated);
@@ -489,6 +512,9 @@ document.getElementById('addMemberForm').addEventListener('submit', async (e) =>
         name: fd.get('name'),
         alias: fd.get('alias'),
         className: fd.get('className'),
+        // Members page: Capital. Knight Members page: from the name
+        // ("CAP | ..." is Capital, anyone else Knight).
+        ...(membersState.roster === 'all' ? {} : { roster: 'capital' }),
       }),
     });
     membersState.members.push(member);

@@ -1,5 +1,6 @@
 const VIEW_TITLES = {
   members: 'Capital Records',
+  knights: 'Knight Members — Capital Records',
   queue: 'Insignia Queue — Capital Records',
   loot: 'Guild Dungeon Loot — Capital Records',
   'loot-session': 'Loot Details — Capital Records',
@@ -17,12 +18,14 @@ const VIEW_TITLES = {
   users: 'Users — Capital Records',
   'activity-log': 'Activity Log — Capital Records',
 };
-const VALID_VIEWS = ['members', 'queue', 'loot', 'loot-session', 'caves', 'cave-date', 'cave-session', 'cave-report', 'cave-loot-list', 'cave-salary', 'cave-schedule', 'items', 'bosses', 'world-dungeon', 'world-dungeon-salary', 'users', 'activity-log'];
+const VALID_VIEWS = ['members', 'knights', 'queue', 'loot', 'loot-session', 'caves', 'cave-date', 'cave-session', 'cave-report', 'cave-loot-list', 'cave-salary', 'cave-schedule', 'items', 'bosses', 'world-dungeon', 'world-dungeon-salary', 'users', 'activity-log'];
 const ADMIN_ONLY_VIEWS = ['users', 'activity-log'];
 
+// Knight Members is the Members screen showing everyone (members-view.js).
+const VIEW_SCREEN = { knights: 'members' };
 function showView(name) {
   document.querySelectorAll('.view').forEach((v) => v.classList.add('hidden'));
-  const el = document.getElementById(`view-${name}`);
+  const el = document.getElementById(`view-${VIEW_SCREEN[name] || name}`);
   if (el) el.classList.remove('hidden');
 
   document.querySelectorAll('.nav-link').forEach((a) => a.classList.remove('active'));
@@ -49,7 +52,8 @@ function parseRoute() {
   // in the background for as long as the tab stays open.
   if (activeView !== 'bosses' && typeof stopBossTimerPolling === 'function') stopBossTimerPolling();
 
-  if (activeView === 'members') loadMembersData().catch((err) => toast(err.message));
+  if (activeView === 'members') loadMembersData('capital').catch((err) => toast(err.message));
+  if (activeView === 'knights') loadMembersData('all').catch((err) => toast(err.message));
   if (activeView === 'queue') loadQueueData().catch((err) => toast(err.message));
   if (activeView === 'loot') loadLootData().catch((err) => toast(err.message));
   if (activeView === 'loot-session') loadSessionData(param);
