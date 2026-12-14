@@ -2109,3 +2109,6 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 .roster-badge.capital { color: var(--gold); background: var(--gold-soft); border-color: rgba(242, 169, 60, 0.35); }
 .roster-badge.knight { color: #8ab4ff; background: rgba(138, 180, 255, 0.12); border-color: rgba(138, 180, 255, 0.35); }
 .roster-badge.none { color: var(--text-muted); background: transparent; border-color: var(--border-strong); border-style: dashed; }
+
+/* Row numbers on the Members / Knight Members tables */
+.members-table .member-rank { width: 36px; text-align: right; padding-right: 4px; color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 13px; }

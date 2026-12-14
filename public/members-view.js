@@ -229,10 +229,11 @@ function renderTable() {
   document.getElementById('membersEmptyState').classList.toggle('hidden', visibleMembers().length !== 0);
   updateSortIndicators();
 
-  list.forEach((m) => {
+  list.forEach((m, i) => {
     const tr = document.createElement('tr');
     const g = latestGrowth(m);
     tr.innerHTML = `
+      <td class="member-rank">${i + 1}</td>
       <td><span class="member-name"><span class="avatar">${escapeHtml(initials(m.name))}</span>${escapeHtml(memberDisplayName(m))}${membersState.roster === 'all' ? guildBadge(m) : ''}</span></td>
       <td><span class="class-badge">${escapeHtml(m.className)}</span></td>
       <td class="col-right growth-value ${growthClass(g?.rate)}">${fmtRate(g?.rate)}</td>
