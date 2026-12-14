@@ -11,6 +11,23 @@ const membersState = {
   roster: 'capital',
 };
 
+// A member's guild: CAPITAL for Capital members, else what was set ('' = unknown).
+function memberGuild(m) {
+  return m.guild || (m.roster === 'knight' ? '' : 'CAPITAL');
+}
+// The guild as a badge on the Knight Members page (gold for CAPITAL).
+function guildBadge(m) {
+  const g = memberGuild(m);
+  if (!g) return ' <span class="roster-badge none" title="Guild not set -- open the member to set it">Guild?</span>';
+  return ` <span class="roster-badge ${g.toUpperCase() === 'CAPITAL' ? 'capital' : 'knight'}">${escapeHtml(g)}</span>`;
+}
+// Guild suggestions: the alliance's guilds plus any already in use.
+const ALLIANCE_GUILDS = ['CAPITAL', '貓貓客棧', 'Helloシ', '巫女組', 'BUBBLEGANG'];
+function guildOptions() {
+  const used = membersState.members.map(memberGuild).filter(Boolean);
+  return [...new Set([...ALLIANCE_GUILDS, ...used])];
+}
+
 // The members this page shows.
 function visibleMembers() {
   return membersState.roster === 'all' ? membersState.members : membersState.members.filter((m) => m.roster !== 'knight');
@@ -216,7 +233,7 @@ function renderTable() {
     const tr = document.createElement('tr');
     const g = latestGrowth(m);
     tr.innerHTML = `
-      <td><span class="member-name"><span class="avatar">${escapeHtml(initials(m.name))}</span>${escapeHtml(memberDisplayName(m))}${membersState.roster === 'all' ? ` <span class="roster-badge ${m.roster === 'knight' ? 'knight' : 'capital'}">${m.roster === 'knight' ? 'Knight' : 'Capital'}</span>` : ''}</span></td>
+      <td><span class="member-name"><span class="avatar">${escapeHtml(initials(m.name))}</span>${escapeHtml(memberDisplayName(m))}${membersState.roster === 'all' ? guildBadge(m) : ''}</span></td>
       <td><span class="class-badge">${escapeHtml(m.className)}</span></td>
       <td class="col-right growth-value ${growthClass(g?.rate)}">${fmtRate(g?.rate)}</td>
       <td class="col-center sparkline-cell"></td>
@@ -316,7 +333,7 @@ function renderMemberModal(member) {
       <label style="flex:1; min-width:140px;">Name<input name="name" value="${escapeHtml(member.name)}" required></label>
       <label style="flex:1; min-width:140px;"><span>Alias <span style="color:var(--text-muted); font-weight:400;">(optional)</span></span><input name="alias" value="${escapeHtml(member.alias || '')}"></label>
       <label style="flex:1; min-width:160px;">Class<select name="className">${classOptions}</select></label>
-      <label style="flex:1; min-width:140px;">Roster<select name="roster"><option value="capital" ${member.roster !== 'knight' ? 'selected' : ''}>Capital (Members page)</option><option value="knight" ${member.roster === 'knight' ? 'selected' : ''}>Knight (other guild)</option></select></label>
+      <label style="flex:1; min-width:140px;">Guild<input name="guild" list="memberGuildOptions" value="${escapeHtml(memberGuild(member))}" placeholder="e.g. 貓貓客棧"><datalist id="memberGuildOptions">${guildOptions().map((g) => `<option value="${escapeHtml(g)}">`).join('')}</datalist></label>
       <button type="submit" class="btn small admin-only">Save Changes</button>
       <button type="button" class="btn small danger admin-only" id="deleteMemberBtn">Delete Member</button>
     </form>
@@ -347,7 +364,8 @@ function renderMemberModal(member) {
         name: fd.get('name'),
         alias: fd.get('alias'),
         className: fd.get('className'),
-        roster: fd.get('roster'),
+        // The guild decides the list: CAPITAL is the Members page.
+        guild: fd.get('guild'),
       }),
     });
     Object.assign(member, updated);
