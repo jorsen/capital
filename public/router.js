@@ -1,5 +1,5 @@
 const VIEW_TITLES = {
-  members: 'Capital Records',
+  members: 'Capital Members — Capital Records',
   knights: 'Knight Members — Capital Records',
   queue: 'Insignia Queue — Capital Records',
   loot: 'Guild Dungeon Loot — Capital Records',

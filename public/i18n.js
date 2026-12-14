@@ -6,7 +6,7 @@ const I18N_STORAGE_KEY = 'capitalRecordsLang';
 
 const TRANSLATIONS = {
   en: {
-    'nav.members': 'Members',
+    'nav.members': 'Capital Members',
     'nav.queue': 'Insignia Queue',
     'nav.loot': 'Guild Dungeon Loot',
     'nav.caves': 'Cave Attendance',
@@ -58,7 +58,7 @@ const TRANSLATIONS = {
 
     'members.exportExcel': 'Export to Excel',
     'members.addMember': '+ Add Member',
-    'members.statMembers': 'Members',
+    'members.statMembers': 'Capital Members',
     'members.statTopGrower': 'Top Grower',
     'members.searchPlaceholder': 'Search members…',
     'members.allClasses': 'All Classes',
@@ -448,7 +448,7 @@ const TRANSLATIONS = {
   },
 
   zh: {
-    'nav.members': '成员',
+    'nav.members': 'Capital 成员',
     'nav.queue': '徽章队列',
     'nav.loot': '公会副本战利品',
     'nav.caves': '洞穴出勤',
@@ -488,7 +488,7 @@ const TRANSLATIONS = {
 
     'members.exportExcel': '导出到Excel',
     'members.addMember': '+ 添加成员',
-    'members.statMembers': '成员',
+    'members.statMembers': 'Capital 成员',
     'members.statTopGrower': '成长最快',
     'members.searchPlaceholder': '搜索成员…',
     'members.allClasses': '所有职业',
@@ -824,7 +824,7 @@ const TRANSLATIONS = {
   },
 
   ko: {
-    'nav.members': '멤버',
+    'nav.members': 'Capital 멤버',
     'nav.queue': '인시그니아 대기열',
     'nav.loot': '길드 던전 전리품',
     'nav.caves': '동굴 출석',
@@ -864,7 +864,7 @@ const TRANSLATIONS = {
 
     'members.exportExcel': '엑셀로 내보내기',
     'members.addMember': '+ 멤버 추가',
-    'members.statMembers': '멤버',
+    'members.statMembers': 'Capital 멤버',
     'members.statTopGrower': '최고 성장',
     'members.searchPlaceholder': '멤버 검색…',
     'members.allClasses': '모든 클래스',
@@ -1200,7 +1200,7 @@ const TRANSLATIONS = {
   },
 
   th: {
-    'nav.members': 'สมาชิก',
+    'nav.members': 'สมาชิก Capital',
     'nav.queue': 'คิวอินซิกเนีย',
     'nav.loot': 'ของรางวัลดันเจี้ยนกิลด์',
     'nav.caves': 'การเข้าร่วมถ้ำ',
@@ -1240,7 +1240,7 @@ const TRANSLATIONS = {
 
     'members.exportExcel': 'ส่งออกเป็น Excel',
     'members.addMember': '+ เพิ่มสมาชิก',
-    'members.statMembers': 'สมาชิก',
+    'members.statMembers': 'สมาชิก Capital',
     'members.statTopGrower': 'เติบโตสูงสุด',
     'members.searchPlaceholder': 'ค้นหาสมาชิก…',
     'members.allClasses': 'ทุกคลาส',
