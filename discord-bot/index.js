@@ -172,6 +172,11 @@ client.once('clientReady', async () => {
     console.log(`Logged in as ${client.user.tag} -- watching channel(s) ${channelIds.join(', ')}`);
     setStatus(null);
     startJobs();
+    // The item icons loot rows are named by (lib/itemIcons.js): ~1 minute
+    // to prepare the first time on a PC, so done now, not in a Review.
+    require('../lib/itemIcons').library()
+      .then((items) => console.log(`Item icons ready (${items.length}).`))
+      .catch((err) => console.error('item icons: not ready:', err.message));
     queueGrowthHowTo(0); // on start too: entries made while it was off
     await catchUp();
   } catch (err) {
