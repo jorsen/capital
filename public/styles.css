@@ -1437,6 +1437,16 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
   column-gap: 6px;
   margin-bottom: 20px;
 }
+.attendance-guild-title {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+.attendance-guild:first-child .attendance-guild-title { margin-top: 4px; }
+.attendance-guild-count { color: var(--text-muted); font-weight: 400; font-size: 12px; }
+.attendance-guild .attendance-grid { margin-bottom: 8px; }
 .attendance-item {
   display: flex;
   flex-direction: row;

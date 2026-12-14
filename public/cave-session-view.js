@@ -4,6 +4,29 @@ function getPresentCaveMembers(session, sortedMembers) {
   return sortedMembers.filter((m) => session.attendees.includes(m.id));
 }
 
+// The attendance checklist, one block per guild: CAPITAL first, then the
+// other guilds (most members first), then anyone whose guild isn't set.
+// Inside a block the order stays as given (highest growth rate first).
+function caveGuildGroups(members) {
+  const byKey = new Map();
+  for (const m of members) {
+    const guild = (memberGuild(m) || '').trim();
+    const key = guild.toUpperCase();
+    if (!byKey.has(key)) byKey.set(key, { key, label: guild || 'Guild not set', members: [] });
+    byKey.get(key).members.push(m);
+  }
+  const rank = (g) => (g.key === 'CAPITAL' ? 0 : g.key ? 1 : 2);
+  return [...byKey.values()].sort((a, b) => rank(a) - rank(b) || b.members.length - a.members.length || a.label.localeCompare(b.label));
+}
+
+function updateCaveGuildCounts(content, session) {
+  content.querySelectorAll('.attendance-guild').forEach((block) => {
+    const ids = [...block.querySelectorAll('.attendance-check')].map((cb) => cb.getAttribute('data-member-id'));
+    const present = ids.filter((id) => session.attendees.includes(id)).length;
+    block.querySelector('.attendance-guild-count').textContent = `(${present} / ${ids.length} present)`;
+  });
+}
+
 function caveSessionFormatMoney(amount) {
   return `${(amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 💎`;
 }
@@ -98,15 +121,23 @@ function renderCaveSessionContent() {
       <button type="button" class="btn small" id="copyCavePresentBtn">${t('common.copyPresentNames')}</button>
     </div>
     <p style="color:var(--text-muted); font-size:13px; margin:-4px 0 8px;">Everyone is assumed absent — check anyone who attended.</p>
-    <div id="caveAttendanceList" class="attendance-grid">
+    <div id="caveAttendanceList">
       ${
-        sortedMembers
+        caveGuildGroups(sortedMembers)
           .map(
-            (m) => `
-        <label class="attendance-item" title="${escapeHtml(memberDisplayName(m))}">
-          <input type="checkbox" class="attendance-check admin-disable" data-member-id="${m.id}" ${session.attendees.includes(m.id) ? 'checked' : ''}>
-          <span>${escapeHtml(memberDisplayName(m))}</span>
-        </label>`
+            (g) => `
+        <div class="attendance-guild" data-guild="${escapeHtml(g.key)}">
+          <h4 class="attendance-guild-title">${escapeHtml(g.label)} <span class="attendance-guild-count"></span></h4>
+          <div class="attendance-grid">${g.members
+            .map(
+              (m) => `
+            <label class="attendance-item" title="${escapeHtml(memberDisplayName(m))}">
+              <input type="checkbox" class="attendance-check admin-disable" data-member-id="${m.id}" ${session.attendees.includes(m.id) ? 'checked' : ''}>
+              <span>${escapeHtml(memberDisplayName(m))}</span>
+            </label>`
+            )
+            .join('')}</div>
+        </div>`
           )
           .join('') || '<p style="color:var(--text-muted);">No members yet.</p>'
       }
@@ -174,6 +205,7 @@ function renderCaveSessionContent() {
     }
   });
 
+  updateCaveGuildCounts(content, session);
   content.querySelectorAll('.attendance-check').forEach((cb) => {
     cb.addEventListener('change', async () => {
       const memberId = cb.getAttribute('data-member-id');
@@ -188,6 +220,7 @@ function renderCaveSessionContent() {
         });
         session.attendees = updated.attendees;
         document.getElementById('caveAttendanceCount').textContent = `(${session.attendees.length} / ${sortedMembers.length} present)`;
+        updateCaveGuildCounts(content, session);
       } catch (err) {
         cb.checked = !cb.checked;
         toast(err.message);
