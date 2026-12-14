@@ -35,7 +35,7 @@ if (missing.length) {
   process.exit(1);
 }
 
-const { reviewScreenshotPost, loadContext, findBoss } = require('../lib/caveOcrScan');
+const { reviewScreenshotPost, loadContext, findBoss, openReviews } = require('../lib/caveOcrScan');
 const { scanBossListPost } = require('../lib/bossListScan');
 
 // A screenshot of the game's boss list ("Hotura · 31 m left") sets the boss
@@ -93,6 +93,25 @@ function enqueue(message) {
     })
     .catch((err) => console.error(`post ${message.id} failed:`, err))
     .finally(() => queued.delete(message.id));
+}
+
+// On start: Reviews still waiting for Save (last 24 hours) are read again
+// with this version's reader and updated in place, so a reader fix reaches
+// them without anyone reposting. In the same queue as new posts.
+async function refreshOpenReviews() {
+  for (const id of channelIds) {
+    const open = await openReviews(id).catch((err) => (console.error('open Reviews not checked:', err.message), []));
+    if (open.length) console.log(`Reading ${open.length} unsaved Review(s) again with the updated reader.`);
+    for (const { review, post } of open) {
+      queue = queue
+        .then(async () => {
+          const ctx = await loadContext();
+          const result = await reviewScreenshotPost(post, { ctx, onStatus: setStatus, replace: review });
+          console.log(`[${new Date().toLocaleString()}] ${post.id}: ${result}`);
+        })
+        .catch((err) => console.error(`Review ${review.id} not refreshed:`, err.message));
+    }
+  }
 }
 
 // The website's public address (scripts/tunnel.js writes it here on the host
@@ -179,6 +198,7 @@ client.once('clientReady', async () => {
       .catch((err) => console.error('item icons: not ready:', err.message));
     queueGrowthHowTo(0); // on start too: entries made while it was off
     await catchUp();
+    await refreshOpenReviews();
   } catch (err) {
     console.error(err.message);
     process.exit(1);
