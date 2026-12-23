@@ -33,7 +33,8 @@ function formatSentDate(sentAt) {
 async function loadItemReportData() {
   const [loot, categories, members] = await Promise.all([api('/api/loot'), api('/api/item-categories'), api('/api/members')]);
   itemReportState.loot = loot;
-  itemReportState.members = members;
+  // Guild Dungeon loot is Capital only, so the top 20 is too.
+  itemReportState.members = members.filter((m) => m.roster !== 'knight');
   // Only Morion/Frozen Tear/Orb of Winds get a report right now -- everything
   // else stays in the catalog (for the loot picker and historical records)
   // but is left out of this selector via the same hidden flag Manage Items

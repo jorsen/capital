@@ -308,7 +308,9 @@ async function loadSessionData(id) {
       api('/api/boss-timers'),
     ]);
     sessionState.session = session;
-    sessionState.members = members;
+    // Guild Dungeon is Capital only: other guilds' members (Knight Members page)
+    // stay out of attendance, the raffle and every recipient picker.
+    sessionState.members = members.filter((m) => m.roster !== 'knight');
     sessionState.bosses = bosses;
     renderSessionContent();
   } catch (err) {
@@ -410,7 +412,7 @@ function renderSessionContent() {
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
       <h3 style="margin-bottom:6px;">
         ${t('lootSession.attendanceHeading')}
-        <span id="attendanceCount" style="color:var(--text-muted); font-weight:400; font-size:13px;">(${sortedMembers.length - session.absentees.length} / ${sortedMembers.length} present)</span>
+        <span id="attendanceCount" style="color:var(--text-muted); font-weight:400; font-size:13px;">(${getPresentMembers(session, sortedMembers).length} / ${sortedMembers.length} present)</span>
       </h3>
       <button type="button" class="btn small" id="copyPresentBtn">${t('common.copyPresentNames')}</button>
     </div>
@@ -725,7 +727,7 @@ function renderSessionContent() {
           body: JSON.stringify({ absentees: nextAbsentees }),
         });
         session.absentees = updated.absentees;
-        document.getElementById('attendanceCount').textContent = `(${sortedMembers.length - session.absentees.length} / ${sortedMembers.length} present)`;
+        document.getElementById('attendanceCount').textContent = `(${getPresentMembers(session, sortedMembers).length} / ${sortedMembers.length} present)`;
       } catch (err) {
         cb.checked = !cb.checked;
         toast(err.message);
