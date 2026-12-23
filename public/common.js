@@ -122,11 +122,11 @@ function memberDisplayName(member) {
   return member.alias ? `${member.name} (${member.alias})` : member.name;
 }
 
-// "CAP | Name" -> "Name" -- the guild-tag prefix isn't part of the in-game
+// "CAP | Name" and "CAP | Name | Alias" -> "Name" -- the guild-tag prefix isn't part of the in-game
 // name, so it's stripped when copying names for pasting into the game.
 function stripGuildTag(name) {
-  const parts = (name || '').split('|');
-  return parts[parts.length - 1].trim();
+  const parts = (name || '').split('|').map((p) => p.trim()).filter(Boolean);
+  return parts[1] || parts[0] || '';
 }
 
 // "2026-08-10" -> "August 10, 2026" — used wherever a cave-attendance date
