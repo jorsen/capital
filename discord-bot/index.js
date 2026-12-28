@@ -35,7 +35,10 @@ if (missing.length) {
   process.exit(1);
 }
 
-const { reviewScreenshotPost, loadContext, findBoss, openReviews } = require('../lib/caveOcrScan');
+const { reviewScreenshotPost, loadContext, findBoss, openReviews, BOT_VERSION } = require('../lib/caveOcrScan');
+// "v1.1.0 d2334bf": the code this bot runs, on its Discord status -- after a
+// push, the status shows when the bot PC has updated (it restarts on update).
+const VERSION = (BOT_VERSION || '').replace(/^bot /, '');
 const { scanBossListPost } = require('../lib/bossListScan');
 
 // A screenshot of the game's boss list ("Hotura · 31 m left") sets the boss
@@ -130,9 +133,10 @@ function setStatus(text) {
   reading = Boolean(text);
   try {
     const link = publicUrl();
+    const v = VERSION ? ` · ${VERSION}` : '';
     if (text) client.user?.setActivity(text.slice(0, 120), { type: ActivityType.Playing });
-    else if (link) client.user?.setActivity(`🌐 ${link.replace(/^https:\/\//, '')}`, { type: ActivityType.Custom, state: `🌐 Website: ${link}` });
-    else client.user?.setActivity('cave attendance screenshots', { type: ActivityType.Watching });
+    else if (link) client.user?.setActivity(`🌐 ${link.replace(/^https:\/\//, '')}${v}`, { type: ActivityType.Custom, state: `🌐 Website: ${link}${v}` });
+    else client.user?.setActivity(`cave attendance screenshots${v}`, { type: ActivityType.Watching });
     if (text) console.log(`  … ${text}`);
   } catch { /* status only */ }
 }
@@ -188,7 +192,7 @@ client.once('clientReady', async () => {
     await require('../lib/db').ensureSchema();
     console.log(`Database ready (${((Date.now() - started) / 1000).toFixed(1)}s).`);
     await resolveChannels();
-    console.log(`Logged in as ${client.user.tag} -- watching channel(s) ${channelIds.join(', ')}`);
+    console.log(`Logged in as ${client.user.tag} (${VERSION || 'version unknown'}) -- watching channel(s) ${channelIds.join(', ')}`);
     setStatus(null);
     startJobs();
     // The item icons loot rows are named by (lib/itemIcons.js): ~1 minute
